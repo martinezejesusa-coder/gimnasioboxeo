@@ -1,9 +1,12 @@
-<?php
+<?php 
 /**
  * Modelo Combate
  * 
  * Encapsulamiento estricto: todos los métodos usan executeQuery().
  * Los métodos crear() y actualizar() NO reciben parámetros (usan getters).
+ * 
+ * v2.0 — Setters usan Validators globales. listarServerSide() sin prepare() directo.
+ *        crear() fuerza 'Pendiente' (resultado y tarjetas solo se registran en edición).
  */
 class Combate extends Model {
     
@@ -32,7 +35,7 @@ class Combate extends Model {
     public function getResultado(): ?string { return $this->resultado; }
     public function getPosicionLlave(): ?int { return $this->posicion_llave; }
 
-    // ==================== SETTERS ====================
+    // ==================== SETTERS (usan Validators) ====================
     public function setIdCombate(?int $id): void {
         if ($id !== null && $id <= 0) throw new InvalidArgumentException("ID de combate inválido");
         $this->id_combate = $id;
@@ -50,33 +53,30 @@ class Combate extends Model {
         $this->id_atleta_visitante = $id;
     }
     public function setFecha(?string $fecha): void {
-        if (empty($fecha) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)) {
-            throw new InvalidArgumentException("Formato de fecha inválido (YYYY-MM-DD)");
-        }
-        $this->fecha = $fecha;
+        $this->fecha = Validators::fecha($fecha ?? '', 'Fecha del combate');
     }
     public function setRonda(?int $ronda): void {
-        if ($ronda === null || $ronda <= 0) throw new InvalidArgumentException("La ronda debe ser positiva");
-        $this->ronda = $ronda;
+        $this->ronda = Validators::enteroPositivo($ronda, 'Ronda');
     }
     public function setRoundsPautados(?int $r): void {
-        if (!in_array($r, [3, 6, 8, 10, 12])) throw new InvalidArgumentException("Rounds inválidos");
-        $this->rounds_pautados = $r;
+        $this->rounds_pautados = Validators::enteroEnConjunto($r, [3, 6, 8, 10, 12], 'Rounds pautados');
     }
     public function setRoundFinalizacion(?int $r): void {
-        if ($r !== null && $r <= 0) throw new InvalidArgumentException("Asalto inválido");
-        $this->round_finalizacion = $r;
+        $this->round_finalizacion = $r === null ? null : Validators::enteroPositivo($r, 'Asalto de finalización');
     }
     public function setDecisionVictoria(?string $d): void {
-        $permitidas = ['KO','TKO','UD','SD','MD','RTD','DQ','NC','UED','SED','MED','TD','TED'];
-        if ($d !== null && !empty($d) && !in_array($d, $permitidas)) throw new InvalidArgumentException("Decisión inválida");
-        $this->decision_victoria = $d;
+        $this->decision_victoria = Validators::enLista(
+            $d,
+            ['KO','TKO','UD','SD','MD','RTD','DQ','NC','UED','SED','MED','TD','TED'],
+            'Decisión'
+        );
     }
     public function setResultado(?string $r): void {
-        if (!in_array($r, ['Pendiente', 'Local', 'Visitante', 'Empate', 'No Contest'])) {
-            throw new InvalidArgumentException("Resultado inválido");
-        }
-        $this->resultado = $r;
+        $this->resultado = Validators::enLista(
+            $r ?? 'Pendiente',
+            ['Pendiente', 'Local', 'Visitante', 'Empate', 'No Contest'],
+            'Resultado'
+        ) ?? 'Pendiente';
     }
     public function setPosicionLlave(?int $p): void {
         if ($p !== null && $p < 0) throw new InvalidArgumentException("Posición inválida");
@@ -90,7 +90,7 @@ class Combate extends Model {
         }
     }
 
-    // ==================== PERSISTENCIA CON executeQuery ====================
+    // ==================== PERSISTENCIA ====================
     
     public function todos(): array {
         try {
@@ -111,8 +111,7 @@ class Combate extends Model {
     
     public function obtener(int $id): ?array {
         try {
-            $this->setIdCombate($id); // Encapsulamiento: valida el ID
-            
+            $this->setIdCombate($id);
             $sql = "SELECT * FROM combates WHERE id_combate = :id";
             $result = $this->executeQuery($sql, [':id' => $this->getIdCombate()], 'one');
             return $result ?: null;
@@ -134,10 +133,16 @@ class Combate extends Model {
     
     /**
      * Crea un combate. NO recibe parámetros: usa los getters.
+     * En creación el resultado SIEMPRE es Pendiente y no se registran tarjetas.
      */
     public function crear(): int {
         try {
             $this->validarAtletasDiferentes();
+            
+            // Forzar estado inicial
+            $this->resultado          = 'Pendiente';
+            $this->decision_victoria  = null;
+            $this->round_finalizacion = null;
             
             $sql = "INSERT INTO combates (
                         id_torneo, id_atleta_local, id_atleta_visitante, 
@@ -212,7 +217,7 @@ class Combate extends Model {
             error_log("[Combate::actualizar] " . $e->getMessage());
             throw new Exception("Error al actualizar el combate");
         }
-    }
+    } 
     
     public function eliminar(int $id): bool {
         try {
@@ -261,11 +266,18 @@ class Combate extends Model {
         }
     }
     
+    /**
+     * Lista paginada server-side (DataTables).
+     * 
+     * - Un solo :search usando CONCAT_WS (evita el bug de bind repetido).
+     * - LIMIT/OFFSET tipados como PARAM_INT vía executeQuery($types).
+     * - Sin prepare() directo (encapsulamiento total).
+     */
     public function listarServerSide(array $params): array {
         try {
-            $draw = (int)($params['draw'] ?? 1);
-            $start = (int)($params['start'] ?? 0);
-            $length = (int)($params['length'] ?? 10);
+            $draw        = (int)($params['draw']   ?? 1);
+            $start       = (int)($params['start']  ?? 0);
+            $length      = (int)($params['length'] ?? 10);
             $searchValue = trim($params['search']['value'] ?? '');
             
             $columnasPermitidas = [
@@ -283,21 +295,25 @@ class Combate extends Model {
             }
             
             $from = "FROM combates cb
-                     LEFT JOIN torneos t ON t.id_torneo = cb.id_torneo
+                     LEFT JOIN torneos t  ON t.id_torneo  = cb.id_torneo
                      LEFT JOIN atletas al ON al.id_atleta = cb.id_atleta_local
                      LEFT JOIN atletas av ON av.id_atleta = cb.id_atleta_visitante";
             
-            $where = '';
+            $where       = '';
             $paramsQuery = [];
             if ($searchValue !== '') {
-                $where = "WHERE (cb.fecha LIKE :search OR t.nombre_torneo LIKE :search 
-                          OR al.pnombre LIKE :search OR al.papellido LIKE :search 
-                          OR av.pnombre LIKE :search OR av.papellido LIKE :search 
-                          OR cb.decision_victoria LIKE :search OR cb.resultado LIKE :search)";
+                $where = "WHERE CONCAT_WS(' ',
+                            cb.fecha,
+                            t.nombre_torneo,
+                            al.pnombre, al.papellido,
+                            av.pnombre, av.papellido,
+                            cb.decision_victoria,
+                            cb.resultado
+                          ) LIKE :search";
                 $paramsQuery[':search'] = "%{$searchValue}%";
             }
             
-            $totalData = (int)$this->executeQuery("SELECT COUNT(*) {$from}", [], 'column');
+            $totalData     = (int)$this->executeQuery("SELECT COUNT(*) {$from}", [], 'column');
             $totalFiltered = (int)$this->executeQuery("SELECT COUNT(*) {$from} {$where}", $paramsQuery, 'column');
             
             $sql = "SELECT cb.id_combate, cb.fecha, cb.ronda, cb.decision_victoria, cb.resultado,
@@ -306,22 +322,22 @@ class Combate extends Model {
                     CONCAT(av.pnombre, ' ', av.papellido) AS visitante_nombre
                     {$from} {$where} {$orderBy}";
             
-            if ($length != -1) $sql .= " LIMIT :length OFFSET :start";
-            
-            $stmt = $this->db->prepare($sql);
-            foreach ($paramsQuery as $key => $val) $stmt->bindValue($key, $val, PDO::PARAM_STR);
+            $types = [];
             if ($length != -1) {
-                $stmt->bindValue(':length', $length, PDO::PARAM_INT);
-                $stmt->bindValue(':start', $start, PDO::PARAM_INT);
+                $sql .= " LIMIT :length OFFSET :start";
+                $paramsQuery[':length'] = $length;
+                $paramsQuery[':start']  = $start;
+                $types[':length'] = PDO::PARAM_INT;
+                $types[':start']  = PDO::PARAM_INT;
             }
-            $stmt->execute();
-            $data = $stmt->fetchAll();
+            
+            $data = $this->executeQuery($sql, $paramsQuery, 'all', $types);
             
             return [
-                'draw' => $draw,
-                'recordsTotal' => $totalData,
+                'draw'            => $draw,
+                'recordsTotal'    => $totalData,
                 'recordsFiltered' => $totalFiltered,
-                'data' => $data
+                'data'            => $data
             ];
         } catch (Exception $e) {
             error_log("[Combate::listarServerSide] " . $e->getMessage());

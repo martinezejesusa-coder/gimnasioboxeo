@@ -2,22 +2,24 @@
 /**
  * Modelo Usuario
  * 
- * @version 3.0 - Validaciones completas + protección último admin
+ * v5.0 — Persistencia 100% por executeQuery().
+ *        setUsername() solo valida FORMATO (unicidad en controller).
+ *        Validación de password delegada a Validators::passwordFuerte().
+ *        Añadido: obtenerHashActual(), rehashPassword(), actualizarUltimoAcceso(), listarServerSide().
  */
 class Usuario extends Model {
     
+    public const ROLES = ['Administrador', 'Entrenador', 'Consulta'];
+    
     private ?int $id_usuario = null;
     private ?string $username = null;
-    private ?string $password = null;
+    private ?string $password = null;   // ya hasheado
     private ?string $rol = null;
     private int $activo = 1;
     
     private bool $skipValidation = false;
     
-    public const ROLES = ['Administrador', 'Entrenador', 'Consulta'];
-    
     // ==================== GETTERS ====================
-    
     public function getIdUsuario(): ?int { return $this->id_usuario; }
     public function getUsername(): ?string { return $this->username; }
     public function getRol(): ?string { return $this->rol; }
@@ -27,7 +29,6 @@ class Usuario extends Model {
     public function getPassword(): ?string { return null; }
     
     // ==================== SETTERS ====================
-    
     public function setIdUsuario(?int $id): self {
         if (!$this->skipValidation && $id !== null && $id <= 0) {
             throw new InvalidArgumentException("ID de usuario inválido");
@@ -36,16 +37,12 @@ class Usuario extends Model {
         return $this;
     }
     
-    public function setUsername(?string $username, ?int $excludeId = null): self {
+    /**
+     * Valida SOLO formato del username. La unicidad la controla el controller.
+     */
+    public function setUsername(?string $username): self {
         if (!$this->skipValidation && !empty($username)) {
-            $username = trim($username);
-            if (!preg_match('/^[a-zA-Z0-9_]{3,50}$/', $username)) {
-                throw new InvalidArgumentException("El usuario debe tener entre 3 y 50 caracteres (letras, números, guión bajo)");
-            }
-            if (!$this->isUsernameUnique($username, $excludeId)) {
-                throw new InvalidArgumentException("El nombre de usuario ya está en uso");
-            }
-            $this->username = $username;
+            $this->username = Validators::username($username, 'Usuario');
         } else {
             $this->username = $username;
         }
@@ -53,30 +50,11 @@ class Usuario extends Model {
     }
     
     /**
-     * Establece la contraseña (SIEMPRE hasheada)
+     * Hashea la contraseña. Valida fortaleza con Validators::passwordFuerte().
      */
     public function setPassword(?string $password): self {
         if (!$this->skipValidation && !empty($password)) {
-            // Validar fortaleza
-            if (strlen($password) < 8) {
-                throw new InvalidArgumentException("La contraseña debe tener al menos 8 caracteres");
-            }
-            if (strlen($password) > 72) {
-                throw new InvalidArgumentException("La contraseña no puede tener más de 72 caracteres");
-            }
-            if (!preg_match('/[A-Z]/', $password)) {
-                throw new InvalidArgumentException("La contraseña debe contener al menos una letra mayúscula");
-            }
-            if (!preg_match('/[a-z]/', $password)) {
-                throw new InvalidArgumentException("La contraseña debe contener al menos una letra minúscula");
-            }
-            if (!preg_match('/[0-9]/', $password)) {
-                throw new InvalidArgumentException("La contraseña debe contener al menos un número");
-            }
-            if ($this->username && strtolower($password) === strtolower($this->username)) {
-                throw new InvalidArgumentException("La contraseña no puede ser igual al nombre de usuario");
-            }
-            
+            Validators::passwordFuerte($password, $this->username);
             $this->password = password_hash($password, PASSWORD_DEFAULT);
         } else {
             $this->password = $password;
@@ -86,73 +64,70 @@ class Usuario extends Model {
     
     public function setRol(?string $rol): self {
         if (!$this->skipValidation && !empty($rol)) {
-            if (!in_array($rol, self::ROLES)) {
-                throw new InvalidArgumentException("Rol inválido. Opciones: " . implode(', ', self::ROLES));
-            }
-            $this->rol = $rol;
+            $this->rol = Validators::enLista($rol, self::ROLES, 'Rol')
+                ?? throw new InvalidArgumentException("Rol inválido");
         } else {
             $this->rol = $rol;
         }
         return $this;
     }
     
-    public function setActivo(int $activo): self {
-        $this->activo = $activo ? 1 : 0;
+    public function setActivo(int $activo): self { $this->activo = $activo ? 1 : 0; return $this; }
+    
+    public function disableValidation(): self { $this->skipValidation = true;  return $this; }
+    public function enableValidation(): self  { $this->skipValidation = false; return $this; }
+    
+    // ==================== AUXILIARES ====================
+    public function loadFromArray(array $data): self {
+        $this->disableValidation();
+        if (isset($data['id_usuario'])) $this->setIdUsuario((int)$data['id_usuario']);
+        if (isset($data['username']))   $this->setUsername($data['username']);
+        if (isset($data['rol']))        $this->setRol($data['rol']);
+        if (isset($data['activo']))     $this->setActivo((int)$data['activo']);
+        $this->enableValidation();
         return $this;
     }
     
-    // ==================== VALIDACIONES PÚBLICAS ====================
-    
-    /**
-     * Verifica si un username ya existe (wrapper público)
-     */
-    public function existeUsername(string $username, ?int $excluirId = null): bool {
-        return !$this->isUsernameUnique(trim($username), $excluirId);
+    public function toArray(): array {
+        return [
+            'id_usuario' => $this->getIdUsuario(),
+            'username'   => $this->getUsername(),
+            'rol'        => $this->getRol(),
+            'activo'     => $this->getActivo()
+        ];
     }
     
-    /**
-     * Verifica si un username ya existe (privado)
-     */
-    private function isUsernameUnique(string $username, ?int $excludeId = null): bool {
+    // ==================== VALIDACIONES DE NEGOCIO ====================
+    public function existeUsername(string $username, ?int $excluirId = null): bool {
         try {
-            $sql = "SELECT COUNT(*) FROM usuarios WHERE LOWER(username) = LOWER(?)";
-            $params = [$username];
-            if ($excludeId !== null) {
-                $sql .= " AND id_usuario != ?";
-                $params[] = $excludeId;
+            $sql = "SELECT COUNT(*) FROM usuarios WHERE LOWER(username) = LOWER(:username)";
+            $params = [':username' => trim($username)];
+            if ($excluirId !== null) {
+                $sql .= " AND id_usuario != :id";
+                $params[':id'] = $excluirId;
             }
-            $stmt = $this->db->prepare($sql);
-            $stmt->execute($params);
-            return $stmt->fetchColumn() == 0;
+            return (int)$this->executeQuery($sql, $params, 'column') > 0;
         } catch (Exception $e) {
-            $this->logError("Error en isUsernameUnique()", ['message' => $e->getMessage()]);
+            $this->logError("Error en existeUsername()", ['message' => $e->getMessage()]);
             return false;
         }
     }
     
-    /**
-     * Cuenta los administradores activos
-     */
     public function contarAdminsActivos(?int $excluirId = null): int {
         try {
             $sql = "SELECT COUNT(*) FROM usuarios WHERE rol = 'Administrador' AND activo = 1";
             $params = [];
             if ($excluirId !== null) {
-                $sql .= " AND id_usuario != ?";
-                $params[] = $excluirId;
+                $sql .= " AND id_usuario != :id";
+                $params[':id'] = $excluirId;
             }
-            $stmt = $this->db->prepare($sql);
-            $stmt->execute($params);
-            return (int)$stmt->fetchColumn();
+            return (int)$this->executeQuery($sql, $params, 'column');
         } catch (Exception $e) {
             $this->logError("Error en contarAdminsActivos()", ['message' => $e->getMessage()]);
             return 0;
         }
     }
     
-    /**
-     * Verifica si un usuario es el último admin activo
-     */
     public function esUltimoAdmin(int $id): bool {
         try {
             $usuario = $this->obtener($id);
@@ -165,25 +140,14 @@ class Usuario extends Model {
         }
     }
     
-    // ==================== CONTROL ====================
-    
-    public function disableValidation(): self {
-        $this->skipValidation = true;
-        return $this;
-    }
-    
-    public function enableValidation(): self {
-        $this->skipValidation = false;
-        return $this;
-    }
-    
     // ==================== AUTENTICACIÓN ====================
-    
     public function autenticar(string $username, string $password): array|false {
         try {
-            $stmt = $this->db->prepare("SELECT * FROM usuarios WHERE username = ? LIMIT 1");
-            $stmt->execute([$username]);
-            $usuario = $stmt->fetch();
+            $usuario = $this->executeQuery(
+                "SELECT * FROM usuarios WHERE username = :username LIMIT 1",
+                [':username' => $username],
+                'one'
+            );
             
             if (!$usuario) {
                 $this->logError("Login fallido", ['username' => $username, 'razon' => 'no existe']);
@@ -209,35 +173,68 @@ class Usuario extends Model {
         }
     }
     
-    // ==================== AUXILIARES ====================
+    // ==================== SEGURIDAD: REHASH Y ÚLTIMO ACCESO ====================
     
-    public function loadFromArray(array $data): self {
-        $this->disableValidation();
-        
-        if (isset($data['id_usuario'])) $this->setIdUsuario((int)$data['id_usuario']);
-        if (isset($data['username'])) $this->setUsername($data['username'], $this->getIdUsuario());
-        if (isset($data['rol'])) $this->setRol($data['rol']);
-        if (isset($data['activo'])) $this->setActivo((int)$data['activo']);
-        
-        $this->enableValidation();
-        return $this;
+    /**
+     * Devuelve el hash actual de la contraseña del usuario (solo para rehash interno).
+     * ⚠️ No exponer este método públicamente en controladores.
+     */
+    public function obtenerHashActual(int $id): ?string {
+        try {
+            return $this->executeQuery(
+                "SELECT password FROM usuarios WHERE id_usuario = :id",
+                [':id' => $id], 'column'
+            ) ?: null;
+        } catch (Exception $e) {
+            $this->logError("Error en obtenerHashActual()", ['id' => $id, 'message' => $e->getMessage()]);
+            return null;
+        }
     }
     
-    public function toArray(): array {
-        return [
-            'id_usuario' => $this->getIdUsuario(),
-            'username' => $this->getUsername(),
-            'rol' => $this->getRol(),
-            'activo' => $this->getActivo()
-        ];
+    /**
+     * Rehashea la contraseña del usuario (útil cuando cambia el algoritmo).
+     */
+    public function rehashPassword(int $id, string $passwordPlano): bool {
+        try {
+            $nuevoHash = password_hash($passwordPlano, PASSWORD_DEFAULT);
+            $stmt = $this->executeQuery(
+                "UPDATE usuarios SET password = :hash WHERE id_usuario = :id",
+                [':hash' => $nuevoHash, ':id' => $id], 'stmt'
+            );
+            return $stmt->rowCount() > 0;
+        } catch (Exception $e) {
+            $this->logError("Error en rehashPassword()", ['id' => $id, 'message' => $e->getMessage()]);
+            return false;
+        }
+    }
+    
+    /**
+     * Actualiza el campo `last_login` si la columna existe.
+     * Si no existe, devuelve false silenciosamente.
+     * 
+     * 📌 OPCIONAL: requiere migración SQL:
+     *    ALTER TABLE usuarios ADD COLUMN last_login DATETIME NULL AFTER created_at;
+     */
+    public function actualizarUltimoAcceso(int $id): bool {
+        try {
+            $stmt = $this->executeQuery(
+                "UPDATE usuarios SET last_login = NOW() WHERE id_usuario = :id",
+                [':id' => $id], 'stmt'
+            );
+            return $stmt->rowCount() >= 0;
+        } catch (Exception $e) {
+            // Columna no existe → silencioso
+            return false;
+        }
     }
     
     // ==================== CRUD ====================
-    
     public function todos(): array {
         try {
-            $sql = "SELECT id_usuario, username, rol, activo FROM usuarios ORDER BY id_usuario DESC";
-            return $this->db->query($sql)->fetchAll();
+            return $this->executeQuery(
+                "SELECT id_usuario, username, rol, activo FROM usuarios ORDER BY id_usuario DESC",
+                [], 'all'
+            );
         } catch (Exception $e) {
             $this->logError("Error en todos()", ['message' => $e->getMessage()]);
             return [];
@@ -247,14 +244,11 @@ class Usuario extends Model {
     public function obtener(int $id): ?array {
         try {
             $this->disableValidation();
-            
-            $sql = "SELECT id_usuario, username, rol, activo FROM usuarios WHERE id_usuario = ?";
-            $stmt = $this->db->prepare($sql);
-            $stmt->execute([$id]);
-            $result = $stmt->fetch();
-            
+            $result = $this->executeQuery(
+                "SELECT id_usuario, username, rol, activo FROM usuarios WHERE id_usuario = :id",
+                [':id' => $id], 'one'
+            );
             if ($result) $this->loadFromArray($result);
-            
             $this->enableValidation();
             return $result ?: null;
         } catch (Exception $e) {
@@ -266,24 +260,27 @@ class Usuario extends Model {
     public function crear(array $d): int|false {
         try {
             $this->enableValidation();
-            
-            $this->setUsername($d['username'] ?? null, null)
+            $this->setUsername($d['username'] ?? null)
                  ->setPassword($d['password'] ?? null)
                  ->setRol($d['rol'] ?? 'Consulta')
                  ->setActivo($d['activo'] ?? 1);
             
-            $stmt = $this->db->prepare("INSERT INTO usuarios (username, password, rol, activo) VALUES (?, ?, ?, ?)");
-            $result = $stmt->execute([
-                $this->getUsername(),
-                $this->password,
-                $this->getRol(),
-                $this->getActivo()
-            ]);
+            $this->executeQuery(
+                "INSERT INTO usuarios (username, password, rol, activo) 
+                 VALUES (:username, :password, :rol, :activo)",
+                [
+                    ':username' => $this->getUsername(),
+                    ':password' => $this->password,
+                    ':rol'      => $this->getRol(),
+                    ':activo'   => $this->getActivo()
+                ],
+                'stmt'
+            );
             
             $id = (int)$this->db->lastInsertId();
             $this->setIdUsuario($id);
             $this->logInfo("Usuario creado", ['id' => $id, 'username' => $this->getUsername()]);
-            return $result ? $id : false;
+            return $id;
         } catch (Exception $e) {
             $this->logError("Error en crear()", ['message' => $e->getMessage()]);
             throw $e;
@@ -294,24 +291,40 @@ class Usuario extends Model {
         try {
             $this->enableValidation();
             $this->setIdUsuario($id);
-            
-            $this->setUsername($d['username'] ?? null, $id)
+            $this->setUsername($d['username'] ?? null)
                  ->setRol($d['rol'] ?? 'Consulta')
                  ->setActivo($d['activo'] ?? 1);
             
             if (!empty($d['password'])) {
                 $this->setPassword($d['password']);
-                $sql = "UPDATE usuarios SET username = ?, password = ?, rol = ?, activo = ? WHERE id_usuario = ?";
-                $params = [$this->getUsername(), $this->password, $this->getRol(), $this->getActivo(), $id];
+                $stmt = $this->executeQuery(
+                    "UPDATE usuarios SET username = :username, password = :password, rol = :rol, activo = :activo 
+                     WHERE id_usuario = :id",
+                    [
+                        ':username' => $this->getUsername(),
+                        ':password' => $this->password,
+                        ':rol'      => $this->getRol(),
+                        ':activo'   => $this->getActivo(),
+                        ':id'       => $id
+                    ],
+                    'stmt'
+                );
             } else {
-                $sql = "UPDATE usuarios SET username = ?, rol = ?, activo = ? WHERE id_usuario = ?";
-                $params = [$this->getUsername(), $this->getRol(), $this->getActivo(), $id];
+                $stmt = $this->executeQuery(
+                    "UPDATE usuarios SET username = :username, rol = :rol, activo = :activo 
+                     WHERE id_usuario = :id",
+                    [
+                        ':username' => $this->getUsername(),
+                        ':rol'      => $this->getRol(),
+                        ':activo'   => $this->getActivo(),
+                        ':id'       => $id
+                    ],
+                    'stmt'
+                );
             }
             
-            $stmt = $this->db->prepare($sql);
-            $result = $stmt->execute($params);
             $this->logInfo("Usuario actualizado", ['id' => $id]);
-            return $result;
+            return $stmt->rowCount() >= 0;
         } catch (Exception $e) {
             $this->logError("Error en actualizar()", ['id' => $id, 'message' => $e->getMessage()]);
             throw $e;
@@ -320,9 +333,12 @@ class Usuario extends Model {
     
     public function eliminar(int $id): bool {
         try {
-            $result = $this->db->prepare("DELETE FROM usuarios WHERE id_usuario = ?")->execute([$id]);
-            if ($result) $this->logInfo("Usuario eliminado", ['id' => $id]);
-            return $result;
+            $stmt = $this->executeQuery(
+                "DELETE FROM usuarios WHERE id_usuario = :id",
+                [':id' => $id], 'stmt'
+            );
+            $this->logInfo("Usuario eliminado", ['id' => $id]);
+            return $stmt->rowCount() > 0;
         } catch (Exception $e) {
             $this->logError("Error en eliminar()", ['id' => $id, 'message' => $e->getMessage()]);
             return false;
@@ -331,9 +347,12 @@ class Usuario extends Model {
     
     public function desactivar(int $id): bool {
         try {
-            $result = $this->db->prepare("UPDATE usuarios SET activo = 0 WHERE id_usuario = ?")->execute([$id]);
-            if ($result) $this->logInfo("Usuario desactivado", ['id' => $id]);
-            return $result;
+            $stmt = $this->executeQuery(
+                "UPDATE usuarios SET activo = 0 WHERE id_usuario = :id",
+                [':id' => $id], 'stmt'
+            );
+            $this->logInfo("Usuario desactivado", ['id' => $id]);
+            return $stmt->rowCount() > 0;
         } catch (Exception $e) {
             $this->logError("Error en desactivar()", ['id' => $id, 'message' => $e->getMessage()]);
             return false;
@@ -342,17 +361,89 @@ class Usuario extends Model {
     
     public function activar(int $id): bool {
         try {
-            $result = $this->db->prepare("UPDATE usuarios SET activo = 1 WHERE id_usuario = ?")->execute([$id]);
-            if ($result) $this->logInfo("Usuario activado", ['id' => $id]);
-            return $result;
+            $stmt = $this->executeQuery(
+                "UPDATE usuarios SET activo = 1 WHERE id_usuario = :id",
+                [':id' => $id], 'stmt'
+            );
+            $this->logInfo("Usuario activado", ['id' => $id]);
+            return $stmt->rowCount() > 0;
         } catch (Exception $e) {
             $this->logError("Error en activar()", ['id' => $id, 'message' => $e->getMessage()]);
             return false;
         }
     }
     
-    // ==================== LOGGING ====================
+    // ==================== LISTADO SERVER-SIDE ====================
+    public function listarServerSide(array $params): array {
+        try {
+            $draw        = (int)($params['draw']   ?? 1);
+            $start       = (int)($params['start']  ?? 0);
+            $length      = (int)($params['length'] ?? 10);
+            $searchValue = trim($params['search']['value'] ?? '');
+            $filtroRol    = $params['rol']    ?? '';
+            $filtroActivo = $params['activo'] ?? '';
+            
+            $columnasPermitidas = [
+                0 => 'id_usuario', 1 => 'username', 2 => 'rol', 3 => 'activo'
+            ];
+            
+            $orderBy = 'ORDER BY id_usuario DESC';
+            if (isset($params['order'][0]['column'], $params['order'][0]['dir'])) {
+                $colIndex = (int)$params['order'][0]['column'];
+                $dir = strtoupper($params['order'][0]['dir']) === 'ASC' ? 'ASC' : 'DESC';
+                if (isset($columnasPermitidas[$colIndex])) {
+                    $orderBy = "ORDER BY {$columnasPermitidas[$colIndex]} {$dir}";
+                }
+            }
+            
+            $whereParts  = [];
+            $paramsQuery = [];
+            $types       = [];
+            
+            if ($searchValue !== '') {
+                $whereParts[] = "CONCAT_WS(' ', username, rol) LIKE :search";
+                $paramsQuery[':search'] = "%{$searchValue}%";
+            }
+            if ($filtroRol !== '') {
+                $whereParts[] = "rol = :rol";
+                $paramsQuery[':rol'] = $filtroRol;
+            }
+            if ($filtroActivo !== '') {
+                $whereParts[] = "activo = :activo";
+                $paramsQuery[':activo'] = (int)$filtroActivo;
+                $types[':activo'] = PDO::PARAM_INT;
+            }
+            
+            $where = !empty($whereParts) ? 'WHERE ' . implode(' AND ', $whereParts) : '';
+            
+            $totalData     = (int)$this->executeQuery("SELECT COUNT(*) FROM usuarios", [], 'column');
+            $totalFiltered = (int)$this->executeQuery("SELECT COUNT(*) FROM usuarios {$where}", $paramsQuery, 'column', $types);
+            
+            $sql = "SELECT id_usuario, username, rol, activo FROM usuarios {$where} {$orderBy}";
+            
+            if ($length != -1) {
+                $sql .= " LIMIT :length OFFSET :start";
+                $paramsQuery[':length'] = $length;
+                $paramsQuery[':start']  = $start;
+                $types[':length'] = PDO::PARAM_INT;
+                $types[':start']  = PDO::PARAM_INT;
+            }
+            
+            $data = $this->executeQuery($sql, $paramsQuery, 'all', $types);
+            
+            return [
+                'draw'            => $draw,
+                'recordsTotal'    => $totalData,
+                'recordsFiltered' => $totalFiltered,
+                'data'            => $data
+            ];
+        } catch (Exception $e) {
+            $this->logError("Error en listarServerSide()", ['message' => $e->getMessage()]);
+            return ['draw' => 1, 'recordsTotal' => 0, 'recordsFiltered' => 0, 'data' => []];
+        }
+    }
     
+    // ==================== LOGGING ====================
     private function logError(string $message, array $context = []): void {
         $log = "[Usuario ERROR] $message";
         if (!empty($context)) $log .= " | " . json_encode($context);

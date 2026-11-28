@@ -1,7 +1,9 @@
 <?php
 /**
  * Modelo Club
- * @version 5.0 - Ubicación normalizada en Base de Datos (Estados, Municipios, Parroquias)
+ * 
+ * v6.0 — Setters con Validators. Persistencia 100% por executeQuery().
+ *        Mantiene queries de ubicación (estados/municipios/parroquias).
  */
 class Club extends Model {
     
@@ -24,86 +26,120 @@ class Club extends Model {
     public function getCorreo(): ?string { return $this->correo; }
     public function getLogo(): ?string { return $this->logo; }
     
-    // ==================== SETTERS ====================
+    // ==================== SETTERS (usan Validators) ====================
     public function setIdClub(?int $id): self {
-        if (!$this->skipValidation && $id !== null && $id <= 0) throw new InvalidArgumentException("ID de club inválido");
+        if (!$this->skipValidation && $id !== null && $id <= 0) {
+            throw new InvalidArgumentException("ID de club inválido");
+        }
         $this->id_club = $id; return $this;
     }
+    
     public function setNombreClub(?string $nombre): self {
         if (!$this->skipValidation && !empty($nombre)) {
-            $nombre = trim($nombre);
-            if (!preg_match('/^[a-zA-Z0-9áéíóúñÑÁÉÍÓÚ\s\-\.,&]{3,100}$/u', $nombre)) {
-                throw new InvalidArgumentException("El nombre del club debe tener entre 3 y 100 caracteres válidos");
-            }
+            $this->nombre_club = Validators::textoGenerico($nombre, 'Nombre del club', 3, 100);
+        } else {
+            $this->nombre_club = $nombre ?: null;
         }
-        $this->nombre_club = $nombre; return $this;
+        return $this;
     }
+    
     public function setUbicacion(?string $ubicacion): self {
         if (!$this->skipValidation && !empty($ubicacion)) {
-            $ubicacion = trim($ubicacion);
-            if (mb_strlen($ubicacion) > 255) throw new InvalidArgumentException("La ubicación no puede exceder los 255 caracteres");
+            $this->ubicacion = Validators::textoGenerico($ubicacion, 'Ubicación', 1, 255);
+        } else {
+            $this->ubicacion = $ubicacion ?: null;
         }
-        $this->ubicacion = $ubicacion; return $this;
+        return $this;
     }
+    
     public function setIdParroquia(?int $id_parroquia): self {
         if (!$this->skipValidation && $id_parroquia !== null && $id_parroquia <= 0) {
             throw new InvalidArgumentException("Parroquia inválida");
         }
         $this->id_parroquia = $id_parroquia; return $this;
     }
+    
     public function setTelefono(?string $telefono): self {
         if (!$this->skipValidation && !empty($telefono)) {
-            $telefono = trim($telefono);
-            if (!preg_match('/^\+?[\d\s\-\(\)\.]+$/', $telefono)) throw new InvalidArgumentException("Teléfono inválido");
-            $soloDigitos = preg_replace('/\D/', '', $telefono);
-            if (strlen($soloDigitos) < 7 || strlen($soloDigitos) > 20) throw new InvalidArgumentException("El teléfono debe tener entre 7 y 20 dígitos");
+            $this->telefono = Validators::telefono($telefono, 'Teléfono');
+        } else {
+            $this->telefono = $telefono ?: null;
         }
-        $this->telefono = $telefono; return $this;
+        return $this;
     }
+    
     public function setCorreo(?string $correo): self {
         if (!$this->skipValidation && !empty($correo)) {
-            $correo = trim($correo);
-            if (!filter_var($correo, FILTER_VALIDATE_EMAIL)) throw new InvalidArgumentException("Correo electrónico inválido");
+            $this->correo = Validators::email($correo, 'Correo');
+        } else {
+            $this->correo = $correo ?: null;
         }
-        $this->correo = $correo; return $this;
+        return $this;
     }
+    
     public function setLogo(?string $logo): self { $this->logo = $logo; return $this; }
     
     public function disableValidation(): self { $this->skipValidation = true; return $this; }
-    public function enableValidation(): self { $this->skipValidation = false; return $this; }
+    public function enableValidation(): self  { $this->skipValidation = false; return $this; }
     
+    // ==================== AUXILIARES ====================
     public function loadFromArray(array $data): self {
         $this->disableValidation();
-        if (isset($data['id_club'])) $this->setIdClub((int)$data['id_club']);
-        if (isset($data['nombre_club'])) $this->setNombreClub($data['nombre_club']);
-        if (isset($data['ubicacion'])) $this->setUbicacion($data['ubicacion']);
+        if (isset($data['id_club']))      $this->setIdClub((int)$data['id_club']);
+        if (isset($data['nombre_club']))  $this->setNombreClub($data['nombre_club']);
+        if (isset($data['ubicacion']))    $this->setUbicacion($data['ubicacion']);
         if (isset($data['id_parroquia'])) $this->setIdParroquia((int)$data['id_parroquia']);
-        if (isset($data['telefono'])) $this->setTelefono($data['telefono']);
-        if (isset($data['correo'])) $this->setCorreo($data['correo']);
-        if (isset($data['logo'])) $this->setLogo($data['logo']);
+        if (isset($data['telefono']))     $this->setTelefono($data['telefono']);
+        if (isset($data['correo']))       $this->setCorreo($data['correo']);
+        if (isset($data['logo']))         $this->setLogo($data['logo']);
         $this->enableValidation();
         return $this;
     }
     
     public function toArray(): array {
         return [
-            'id_club' => $this->getIdClub(), 'nombre_club' => $this->getNombreClub(),
-            'ubicacion' => $this->getUbicacion(), 'id_parroquia' => $this->getIdParroquia(),
-            'telefono' => $this->getTelefono(), 'correo' => $this->getCorreo(), 'logo' => $this->getLogo()
+            'id_club'      => $this->getIdClub(),
+            'nombre_club'  => $this->getNombreClub(),
+            'ubicacion'    => $this->getUbicacion(),
+            'id_parroquia' => $this->getIdParroquia(),
+            'telefono'     => $this->getTelefono(),
+            'correo'       => $this->getCorreo(),
+            'logo'         => $this->getLogo()
         ];
     }
-
+    
     // ==================== CONSULTAS DE UBICACIÓN ====================
     public function getEstados(): array {
-        return $this->db->query("SELECT * FROM estados ORDER BY nombre_estado")->fetchAll();
+        try {
+            return $this->executeQuery("SELECT * FROM estados ORDER BY nombre_estado", [], 'all');
+        } catch (Exception $e) {
+            $this->logError("Error en getEstados()", ['message' => $e->getMessage()]);
+            return [];
+        }
     }
+    
     public function getMunicipios(int $id_estado): array {
-        $stmt = $this->db->prepare("SELECT * FROM municipios WHERE id_estado = ? ORDER BY nombre_municipio");
-        $stmt->execute([$id_estado]); return $stmt->fetchAll();
+        try {
+            return $this->executeQuery(
+                "SELECT * FROM municipios WHERE id_estado = :id ORDER BY nombre_municipio",
+                [':id' => $id_estado], 'all'
+            );
+        } catch (Exception $e) {
+            $this->logError("Error en getMunicipios()", ['id' => $id_estado, 'message' => $e->getMessage()]);
+            return [];
+        }
     }
+    
     public function getParroquias(int $id_municipio): array {
-        $stmt = $this->db->prepare("SELECT * FROM parroquias WHERE id_municipio = ? ORDER BY nombre_parroquia");
-        $stmt->execute([$id_municipio]); return $stmt->fetchAll();
+        try {
+            return $this->executeQuery(
+                "SELECT * FROM parroquias WHERE id_municipio = :id ORDER BY nombre_parroquia",
+                [':id' => $id_municipio], 'all'
+            );
+        } catch (Exception $e) {
+            $this->logError("Error en getParroquias()", ['id' => $id_municipio, 'message' => $e->getMessage()]);
+            return [];
+        }
     }
     
     // ==================== CRUD ====================
@@ -111,7 +147,8 @@ class Club extends Model {
         try {
             $sql = "SELECT c.*, 
                     (SELECT CONCAT(e.pnombre_entrenador, ' ', e.apellido_entrenador) 
-                     FROM entrenador_club ec JOIN entrenadores e ON ec.id_entrenador = e.id_entrenador 
+                     FROM entrenador_club ec 
+                     JOIN entrenadores e ON ec.id_entrenador = e.id_entrenador 
                      WHERE ec.id_club = c.id_club LIMIT 1) AS entrenador,
                     p.nombre_parroquia, m.nombre_municipio, est.nombre_estado
                     FROM clubes c
@@ -119,43 +156,47 @@ class Club extends Model {
                     LEFT JOIN municipios m ON p.id_municipio = m.id_municipio
                     LEFT JOIN estados est ON m.id_estado = est.id_estado
                     ORDER BY c.id_club DESC";
-            return $this->db->query($sql)->fetchAll();
-        } catch (Exception $e) { error_log($e->getMessage()); return []; }
+            return $this->executeQuery($sql, [], 'all');
+        } catch (Exception $e) {
+            $this->logError("Error en todos()", ['message' => $e->getMessage()]);
+            return [];
+        }
     }
     
     public function obtener(int $id): ?array {
         try {
             $this->disableValidation();
-            $sql = "SELECT c.*, p.nombre_parroquia, m.nombre_municipio, m.id_municipio, est.nombre_estado, est.id_estado 
+            $sql = "SELECT c.*, p.nombre_parroquia, m.nombre_municipio, m.id_municipio, 
+                    est.nombre_estado, est.id_estado 
                     FROM clubes c
                     LEFT JOIN parroquias p ON c.id_parroquia = p.id_parroquia
                     LEFT JOIN municipios m ON p.id_municipio = m.id_municipio
                     LEFT JOIN estados est ON m.id_estado = est.id_estado
-                    WHERE c.id_club = ?";
-            $stmt = $this->db->prepare($sql);
-            $stmt->execute([$id]);
-            $result = $stmt->fetch();
+                    WHERE c.id_club = :id";
+            $result = $this->executeQuery($sql, [':id' => $id], 'one');
             if ($result) $this->loadFromArray($result);
             $this->enableValidation();
             return $result ?: null;
-        } catch (Exception $e) { error_log($e->getMessage()); return null; }
+        } catch (Exception $e) {
+            $this->logError("Error en obtener()", ['id' => $id, 'message' => $e->getMessage()]);
+            return null;
+        }
     }
     
-        public function atletasDe(int $id): array {
+    public function atletasDe(int $id): array {
         try {
-            $stmt = $this->db->prepare("SELECT * FROM vista_atletas WHERE id_club = ? ORDER BY pnombre");
-            $stmt->execute([$id]);
-            $atletas = $stmt->fetchAll();
-            
-            // Calcular nivel para cada atleta
+            $atletas = $this->executeQuery(
+                "SELECT * FROM vista_atletas WHERE id_club = :id ORDER BY pnombre",
+                [':id' => $id], 'all'
+            );
             foreach ($atletas as &$a) {
                 $a['nivel_calculado'] = Atleta::calcularNivel((int)$a['total_combates']);
             }
-            
+            unset($a);
             return $atletas;
-        } catch (Exception $e) { 
-            error_log("Error en Club::atletasDe: " . $e->getMessage());
-            return []; 
+        } catch (Exception $e) {
+            $this->logError("Error en atletasDe()", ['id' => $id, 'message' => $e->getMessage()]);
+            return [];
         }
     }
     
@@ -163,56 +204,81 @@ class Club extends Model {
         try {
             $sql = "SELECT e.* FROM entrenadores e
                     INNER JOIN entrenador_club ec ON ec.id_entrenador = e.id_entrenador
-                    WHERE ec.id_club = ? ORDER BY e.pnombre_entrenador";
-            $stmt = $this->db->prepare($sql);
-            $stmt->execute([$id]);
-            return $stmt->fetchAll();
-        } catch (Exception $e) { return []; }
+                    WHERE ec.id_club = :id ORDER BY e.pnombre_entrenador";
+            return $this->executeQuery($sql, [':id' => $id], 'all');
+        } catch (Exception $e) {
+            $this->logError("Error en entrenadoresDe()", ['id' => $id, 'message' => $e->getMessage()]);
+            return [];
+        }
     }
     
     public function obtenerEntrenadorResponsable(int $idClub): ?int {
         try {
-            $stmt = $this->db->prepare("SELECT id_entrenador FROM entrenador_club WHERE id_club = ? LIMIT 1");
-            $stmt->execute([$idClub]);
-            $result = $stmt->fetch();
-            return $result ? (int)$result['id_entrenador'] : null;
-        } catch (Exception $e) { return null; }
+            $row = $this->executeQuery(
+                "SELECT id_entrenador FROM entrenador_club WHERE id_club = :id LIMIT 1",
+                [':id' => $idClub], 'one'
+            );
+            return $row ? (int)$row['id_entrenador'] : null;
+        } catch (Exception $e) {
+            $this->logError("Error en obtenerEntrenadorResponsable()", ['id' => $idClub, 'message' => $e->getMessage()]);
+            return null;
+        }
     }
     
     private function asignarEntrenadorResponsable(int $idClub, int $idEntrenador): void {
         try {
-            $stmt = $this->db->prepare("SELECT COUNT(*) FROM entrenador_club WHERE id_club = ?");
-            $stmt->execute([$idClub]);
-            if ($stmt->fetchColumn() > 0) {
-                $stmt = $this->db->prepare("UPDATE entrenador_club SET id_entrenador = ? WHERE id_club = ?");
-                $stmt->execute([$idEntrenador, $idClub]);
+            $existe = (int)$this->executeQuery(
+                "SELECT COUNT(*) FROM entrenador_club WHERE id_club = :id",
+                [':id' => $idClub], 'column'
+            );
+            if ($existe > 0) {
+                $this->executeQuery(
+                    "UPDATE entrenador_club SET id_entrenador = :ent WHERE id_club = :club",
+                    [':ent' => $idEntrenador, ':club' => $idClub], 'stmt'
+                );
             } else {
-                $stmt = $this->db->prepare("INSERT INTO entrenador_club (id_entrenador, id_club) VALUES (?, ?)");
-                $stmt->execute([$idEntrenador, $idClub]);
+                $this->executeQuery(
+                    "INSERT INTO entrenador_club (id_entrenador, id_club) VALUES (:ent, :club)",
+                    [':ent' => $idEntrenador, ':club' => $idClub], 'stmt'
+                );
             }
-        } catch (Exception $e) { error_log($e->getMessage()); }
+        } catch (Exception $e) {
+            $this->logError("Error en asignarEntrenadorResponsable()", ['message' => $e->getMessage()]);
+        }
     }
-
+    
     public function crear(array $d): int|false {
         try {
             $this->enableValidation();
             $this->setNombreClub($d['nombre_club'] ?? null);
-            if (!empty($d['ubicacion'])) $this->setUbicacion($d['ubicacion']);
+            if (!empty($d['ubicacion']))    $this->setUbicacion($d['ubicacion']);
             if (!empty($d['id_parroquia'])) $this->setIdParroquia((int)$d['id_parroquia']);
-            if (!empty($d['telefono'])) $this->setTelefono($d['telefono']);
-            if (!empty($d['correo'])) $this->setCorreo($d['correo']);
-            if (!empty($d['logo'])) $this->setLogo($d['logo']);
+            if (!empty($d['telefono']))     $this->setTelefono($d['telefono']);
+            if (!empty($d['correo']))       $this->setCorreo($d['correo']);
+            if (!empty($d['logo']))         $this->setLogo($d['logo']);
             
-            $sql = "INSERT INTO clubes (nombre_club, ubicacion, id_parroquia, telefono, correo, logo) VALUES (?, ?, ?, ?, ?, ?)";
-            $stmt = $this->db->prepare($sql);
-            $result = $stmt->execute([
-                $this->getNombreClub(), $this->getUbicacion(), $this->getIdParroquia(),
-                $this->getTelefono(), $this->getCorreo(), $this->getLogo()
-            ]);
+            $this->executeQuery(
+                "INSERT INTO clubes (nombre_club, ubicacion, id_parroquia, telefono, correo, logo) 
+                 VALUES (:nombre, :ubicacion, :parroquia, :telefono, :correo, :logo)",
+                [
+                    ':nombre'    => $this->getNombreClub(),
+                    ':ubicacion' => $this->getUbicacion(),
+                    ':parroquia' => $this->getIdParroquia(),
+                    ':telefono'  => $this->getTelefono(),
+                    ':correo'    => $this->getCorreo(),
+                    ':logo'      => $this->getLogo()
+                ],
+                'stmt'
+            );
             $id = (int)$this->db->lastInsertId();
-            if (!empty($d['id_entrenador'])) $this->asignarEntrenadorResponsable($id, (int)$d['id_entrenador']);
-            return $result ? $id : false;
-        } catch (Exception $e) { throw $e; }
+            if (!empty($d['id_entrenador'])) {
+                $this->asignarEntrenadorResponsable($id, (int)$d['id_entrenador']);
+            }
+            return $id;
+        } catch (Exception $e) {
+            $this->logError("Error en crear()", ['message' => $e->getMessage()]);
+            throw $e;
+        }
     }
     
     public function actualizar(int $id, array $d): bool {
@@ -220,56 +286,103 @@ class Club extends Model {
             $this->enableValidation();
             $this->setIdClub($id);
             $this->setNombreClub($d['nombre_club'] ?? null);
-            if (!empty($d['ubicacion'])) $this->setUbicacion($d['ubicacion']);
+            if (!empty($d['ubicacion']))    $this->setUbicacion($d['ubicacion']);
             if (!empty($d['id_parroquia'])) $this->setIdParroquia((int)$d['id_parroquia']);
-            if (!empty($d['telefono'])) $this->setTelefono($d['telefono']);
-            if (!empty($d['correo'])) $this->setCorreo($d['correo']);
-            if (!empty($d['logo'])) $this->setLogo($d['logo']);
+            if (!empty($d['telefono']))     $this->setTelefono($d['telefono']);
+            if (!empty($d['correo']))       $this->setCorreo($d['correo']);
+            if (!empty($d['logo']))         $this->setLogo($d['logo']);
             
-            $sql = "UPDATE clubes SET nombre_club=?, ubicacion=?, id_parroquia=?, telefono=?, correo=?" . (!empty($d['logo']) ? ", logo=?" : "") . " WHERE id_club=?";
-            $params = [$this->getNombreClub(), $this->getUbicacion(), $this->getIdParroquia(), $this->getTelefono(), $this->getCorreo()];
-            if (!empty($d['logo'])) $params[] = $this->getLogo();
-            $params[] = $id;
+            $sql = "UPDATE clubes SET nombre_club = :nombre, ubicacion = :ubicacion, 
+                    id_parroquia = :parroquia, telefono = :telefono, correo = :correo";
+            $params = [
+                ':nombre'    => $this->getNombreClub(),
+                ':ubicacion' => $this->getUbicacion(),
+                ':parroquia' => $this->getIdParroquia(),
+                ':telefono'  => $this->getTelefono(),
+                ':correo'    => $this->getCorreo(),
+                ':id'        => $id
+            ];
+            if (!empty($d['logo'])) {
+                $sql .= ", logo = :logo";
+                $params[':logo'] = $this->getLogo();
+            }
+            $sql .= " WHERE id_club = :id";
             
-            $result = $this->db->prepare($sql)->execute($params);
-            if (!empty($d['id_entrenador'])) $this->asignarEntrenadorResponsable($id, (int)$d['id_entrenador']);
-            return $result;
-        } catch (Exception $e) { throw $e; }
+            $stmt = $this->executeQuery($sql, $params, 'stmt');
+            if (!empty($d['id_entrenador'])) {
+                $this->asignarEntrenadorResponsable($id, (int)$d['id_entrenador']);
+            }
+            return $stmt->rowCount() >= 0;
+        } catch (Exception $e) {
+            $this->logError("Error en actualizar()", ['id' => $id, 'message' => $e->getMessage()]);
+            throw $e;
+        }
     }
     
     public function eliminar(int $id): bool {
         try {
-            $stmt = $this->db->prepare("SELECT COUNT(*) FROM atletas WHERE id_club = ?");
-            $stmt->execute([$id]);
-            if ($stmt->fetchColumn() > 0) throw new Exception("No se puede eliminar el club porque tiene atletas asociados.");
+            $total = (int)$this->executeQuery(
+                "SELECT COUNT(*) FROM atletas WHERE id_club = :id",
+                [':id' => $id], 'column'
+            );
+            if ($total > 0) {
+                throw new Exception("No se puede eliminar el club porque tiene $total atleta(s) asociado(s).");
+            }
             
-            $this->db->prepare("DELETE FROM entrenador_club WHERE id_club = ?")->execute([$id]);
-            return $this->db->prepare("DELETE FROM clubes WHERE id_club = ?")->execute([$id]);
-        } catch (Exception $e) { throw $e; }
+            $this->executeQuery(
+                "DELETE FROM entrenador_club WHERE id_club = :id",
+                [':id' => $id], 'stmt'
+            );
+            $stmt = $this->executeQuery(
+                "DELETE FROM clubes WHERE id_club = :id",
+                [':id' => $id], 'stmt'
+            );
+            return $stmt->rowCount() > 0;
+        } catch (Exception $e) {
+            $this->logError("Error en eliminar()", ['id' => $id, 'message' => $e->getMessage()]);
+            throw $e;
+        }
     }
     
     public function existeNombre(string $nombre, ?int $excluirId = null): bool {
         try {
-            $sql = "SELECT COUNT(*) FROM clubes WHERE LOWER(nombre_club) = LOWER(?)";
-            $params = [trim($nombre)];
-            if ($excluirId !== null) { $sql .= " AND id_club != ?"; $params[] = $excluirId; }
-            $stmt = $this->db->prepare($sql); $stmt->execute($params);
-            return (int)$stmt->fetchColumn() > 0;
-        } catch (Exception $e) { return false; }
+            $sql = "SELECT COUNT(*) FROM clubes WHERE LOWER(nombre_club) = LOWER(:nombre)";
+            $params = [':nombre' => trim($nombre)];
+            if ($excluirId !== null) {
+                $sql .= " AND id_club != :id";
+                $params[':id'] = $excluirId;
+            }
+            return (int)$this->executeQuery($sql, $params, 'column') > 0;
+        } catch (Exception $e) {
+            $this->logError("Error en existeNombre()", ['message' => $e->getMessage()]);
+            return false;
+        }
     }
     
     public function existeCorreo(string $correo, ?int $excluirId = null): bool {
         try {
-            $sql = "SELECT COUNT(*) FROM clubes WHERE LOWER(correo) = LOWER(?)";
-            $params = [trim($correo)];
-            if ($excluirId !== null) { $sql .= " AND id_club != ?"; $params[] = $excluirId; }
-            $stmt = $this->db->prepare($sql); $stmt->execute($params);
-            return (int)$stmt->fetchColumn() > 0;
-        } catch (Exception $e) { return false; }
+            $sql = "SELECT COUNT(*) FROM clubes WHERE LOWER(correo) = LOWER(:correo)";
+            $params = [':correo' => trim($correo)];
+            if ($excluirId !== null) {
+                $sql .= " AND id_club != :id";
+                $params[':id'] = $excluirId;
+            }
+            return (int)$this->executeQuery($sql, $params, 'column') > 0;
+        } catch (Exception $e) {
+            $this->logError("Error en existeCorreo()", ['message' => $e->getMessage()]);
+            return false;
+        }
     }
-
+    
     public static function getPaises(): array {
         $archivo = __DIR__ . '/../data/paises.php';
         return file_exists($archivo) ? require $archivo : [];
+    }
+    
+    // ==================== LOGGING ====================
+    private function logError(string $message, array $context = []): void {
+        $log = "[Club ERROR] $message";
+        if (!empty($context)) $log .= " | " . json_encode($context);
+        error_log($log);
     }
 }
