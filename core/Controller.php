@@ -1,7 +1,10 @@
 <?php
 /**
  * Controlador Base
+ * 
  * Proporciona funcionalidades comunes a todos los controladores.
+ * 
+ * v2.0 — Añadido: CSRF token, verificación CSRF, security headers.
  */
 abstract class Controller {
     
@@ -54,6 +57,8 @@ abstract class Controller {
             if ($this->isAjax()) {
                 $this->json(['status' => 'error', 'mensaje' => 'Sesión expirada', 'redirect' => 'index.php?c=auth&a=login'], 401);
             }
+            // Guardar URL actual para redirigir después del login
+            $_SESSION['redirect_after_login'] = $_SERVER['REQUEST_URI'] ?? '';
             header('Location: ' . BASE_URL . 'index.php?c=auth&a=login');
             exit;
         }
@@ -81,5 +86,63 @@ abstract class Controller {
     protected function redirect(string $url): void {
         header('Location: ' . BASE_URL . $url);
         exit;
+    }
+    
+    // ==================== CSRF ====================
+    
+    /**
+     * Genera (o reutiliza) un token CSRF en sesión.
+     */
+    protected function csrfToken(): string {
+        if (empty($_SESSION['csrf_token'])) {
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+        }
+        return $_SESSION['csrf_token'];
+    }
+    
+    /**
+     * Verifica que el token CSRF del POST coincida con el de la sesión.
+     * Lanza InvalidArgumentException si no coincide.
+     */
+    protected function verifyCsrf(): void {
+        $tokenSesion = $_SESSION['csrf_token'] ?? '';
+        $tokenPost   = $_POST['csrf_token']   ?? '';
+        
+        if ($tokenSesion === '' || !hash_equals($tokenSesion, $tokenPost)) {
+            throw new InvalidArgumentException("Token de seguridad inválido. Recarga la página e intenta de nuevo.");
+        }
+    }
+    
+    // ==================== Headers de seguridad ====================
+    
+    /**
+     * Aplica cabeceras de seguridad básicas a la respuesta.
+     * Llamar antes de renderizar cualquier vista.
+     */
+    protected function securityHeaders(): void {
+        if (headers_sent()) return;
+        
+        header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: SAMEORIGIN');
+        header('X-XSS-Protection: 1; mode=block');
+        header('Referrer-Policy: strict-origin-when-cross-origin');
+    }
+        /**
+     * Renderiza una vista SIN layout (sin sidebar, sin topbar).
+     * 
+     * La vista debe contener HTML completo (<!DOCTYPE html>, <head>, <body>).
+     * Útil para pantallas de autenticación, errores, PDFs, etc.
+     * 
+     * Uso: $this->renderStandalone('auth/login', compact('error'));
+     */
+    protected function renderStandalone(string $vista, array $datos = []): void {
+        extract($datos);
+        $archivo = __DIR__ . '/../views/' . $vista . '.php';
+        
+        if (!file_exists($archivo)) {
+            die("Vista no encontrada: $vista");
+        }
+        
+        include $archivo;
     }
 }

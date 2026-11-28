@@ -1,16 +1,12 @@
 <?php
 /**
- * Helpers para formularios: preservar datos y mostrar errores
+ * Helpers para formularios: preservar datos, mostrar errores y patrones HTML.
  */
 
 if (!function_exists('old')) {
     function old(string $campo, $default = '') {
         $valor = isset($_POST[$campo]) ? $_POST[$campo] : $default;
-        
-        if (is_array($valor)) {
-            return $valor;
-        }
-        
+        if (is_array($valor)) return $valor;
         return htmlspecialchars((string)$valor);
     }
 }
@@ -40,6 +36,19 @@ if (!function_exists('fieldClass')) {
     }
 }
 
+if (!function_exists('fieldClassSelect')) {
+    function fieldClassSelect(string $campo, array $errores = [], string $extra = ''): string {
+        $clases = ['form-select'];
+        if (!empty($extra)) $clases[] = $extra;
+        if (hasError($campo, $errores)) {
+            $clases[] = 'is-invalid';
+        } elseif (isset($_POST[$campo]) && trim((string)$_POST[$campo]) !== '') {
+            $clases[] = 'is-valid';
+        }
+        return implode(' ', $clases);
+    }
+}
+
 if (!function_exists('renderErroresGenerales')) {
     function renderErroresGenerales(array $errores): string {
         if (empty($errores)) return '';
@@ -55,15 +64,54 @@ if (!function_exists('renderErroresGenerales')) {
         return $html;
     }
 }
-if (!function_exists('fieldClassSelect')) {
-    function fieldClassSelect(string $campo, array $errores = [], string $extra = ''): string {
-        $clases = ['form-select'];
-        if (!empty($extra)) $clases[] = $extra;
-        if (hasError($campo, $errores)) {
-            $clases[] = 'is-invalid';
-        } elseif (isset($_POST[$campo]) && trim((string)$_POST[$campo]) !== '') {
-            $clases[] = 'is-valid';
+
+if (!function_exists('calcularEdad')) {
+    function calcularEdad(?string $fechaNacimiento): ?int {
+        if (empty($fechaNacimiento)) return null;
+        try {
+            return (new DateTime($fechaNacimiento))->diff(new DateTime())->y;
+        } catch (Exception $e) {
+            return null;
         }
-        return implode(' ', $clases);
+    }
+}
+
+if (!function_exists('formatearFecha')) {
+    function formatearFecha(?string $fecha, string $formato = 'd/m/Y'): string {
+        if (empty($fecha)) return '-';
+        try {
+            return (new DateTime($fecha))->format($formato);
+        } catch (Exception $e) {
+            return '-';
+        }
+    }
+}
+
+// ==================== PUENTE PATRONES HTML ====================
+
+if (!function_exists('patternAttr')) {
+    /**
+     * Devuelve el valor listo para pattern="..." basado en Validators::pattern().
+     * Ejemplo: pattern="<?= patternAttr('cedula') ?>"
+     */
+    function patternAttr(string $regla): string {
+        if (!class_exists('Validators')) return '';
+        return htmlspecialchars(Validators::pattern($regla), ENT_QUOTES, 'UTF-8');
+    }
+}
+
+if (!function_exists('patternsJs')) {
+    /**
+     * Expone los patterns al frontend: window.PATTERNS = {...}
+     * Requiere que el layout imprima <script>window.PATTERNS = <?= patternsJs() ?>;</script>
+     */
+    function patternsJs(): string {
+        return json_encode([
+            'cedula'      => Validators::pattern('cedula'),
+            'telefono'    => Validators::pattern('telefono'),
+            'solo_letras' => Validators::pattern('solo_letras'),
+            'email'       => Validators::pattern('email'),
+            'fecha'       => Validators::pattern('fecha'),
+        ], JSON_UNESCAPED_UNICODE);
     }
 }
