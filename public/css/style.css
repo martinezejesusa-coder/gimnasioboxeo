@@ -1,10 +1,28 @@
 /* ============================================================
    GIMNASIO DE BOXEO - HOJA DE ESTILOS MAESTRA
+   v2.0 — Consolidado: todos los módulos en un solo archivo
+   
+   ÍNDICE:
+   01. Variables y Reset
+   02. Layout maestro (Flexbox)
+   03. Sidebar y Topbar
+   04. Componentes generales (botones, cards, formularios)
+   05. Tablas base
+   06. DataTables (global)
+   07. Select2 (global)
+   08. Módulo Dashboard
+   09. Módulo Combates (listado, form, ficha, sugerir)
+   10. Módulo Atletas (form, ficha)
+   11. Módulo Reportes
+   12. Responsive (tablet, móvil)
+   13. Impresión
+   14. MÓDULO AUTH (LOGIN)
    ============================================================ */
 
-/* ------------------------------------------------------------
-   1. VARIABLES Y RESET
-   ------------------------------------------------------------ */
+
+/* ============================================================
+   01. VARIABLES Y RESET
+   ============================================================ */
 :root {
   --primary: #c8102e;
   --primary-dark: #8b0a1f;
@@ -26,9 +44,10 @@ body {
   min-height: 100vh;
 }
 
-/* ------------------------------------------------------------
-   2. LAYOUT MAESTRO (FLEXBOX)
-   ------------------------------------------------------------ */
+
+/* ============================================================
+   02. LAYOUT MAESTRO (FLEXBOX)
+   ============================================================ */
 .sidebar {
   width: var(--sidebar-width);
   background: linear-gradient(180deg, var(--dark) 0%, var(--gray) 100%);
@@ -55,7 +74,7 @@ body {
 .topbar {
   height: var(--topbar-height);
   background: #ffffff;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -71,13 +90,14 @@ body {
   overflow-y: auto;
 }
 
-/* ------------------------------------------------------------
-   3. SIDEBAR Y TOPBAR (DISEÑO INTERNO)
-   ------------------------------------------------------------ */
+
+/* ============================================================
+   03. SIDEBAR Y TOPBAR
+   ============================================================ */
 .sidebar .brand {
   padding: 1.5rem 1rem;
   text-align: center;
-  border-bottom: 1px solid rgba(255,255,255,0.1);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 .sidebar .brand h4 {
   color: var(--accent);
@@ -105,7 +125,7 @@ body {
 }
 .sidebar .nav-link:hover,
 .sidebar .nav-link.active {
-  background: rgba(255,255,255,0.05);
+  background: rgba(255, 255, 255, 0.05);
   color: #fff;
   border-left-color: var(--primary);
 }
@@ -118,19 +138,20 @@ body {
   font-weight: 700;
 }
 
-/* ------------------------------------------------------------
-   4. COMPONENTES GENERALES (Botones, Cards, Formularios)
-   ------------------------------------------------------------ */
+
+/* ============================================================
+   04. COMPONENTES GENERALES
+   ============================================================ */
 .card {
   border: none;
   border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
   background: #fff;
   margin-bottom: 1.5rem;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 .card:hover {
-  box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
 }
 .card-header {
   background: transparent;
@@ -152,12 +173,13 @@ body {
 .btn-primary:hover {
   background: var(--primary-dark);
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(200,16,46,0.2);
+  box-shadow: 0 4px 12px rgba(200, 16, 46, 0.2);
 }
 
-/* ------------------------------------------------------------
-   5. TABLAS BASE (Sin DataTables)
-   ------------------------------------------------------------ */
+
+/* ============================================================
+   05. TABLAS BASE
+   ============================================================ */
 .table-responsive {
   border-radius: 12px;
   overflow: hidden;
@@ -185,523 +207,972 @@ body {
   background-color: #f8fafc;
 }
 
-/* ------------------------------------------------------------
-   6. DATATABLES MODERNO Y RESPONSIVE
-   ------------------------------------------------------------ */
-/* Controles superiores */
+
+/* ============================================================
+   06. DATATABLES (GLOBAL)
+   ============================================================ */
 .dataTables_wrapper .dataTables_length label,
 .dataTables_wrapper .dataTables_filter label {
-    font-weight: 500;
-    color: #64748b;
-    font-size: 0.875rem;
-    margin-bottom: 0;
+  font-weight: 500;
+  color: #64748b;
+  font-size: 0.875rem;
+  margin-bottom: 0;
 }
 .dataTables_wrapper .dataTables_length select {
-    border-radius: 8px;
-    border: 1px solid #cbd5e1;
-    padding: 0.375rem 2rem 0.375rem 0.75rem;
-    margin: 0 0.5rem;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  padding: 0.375rem 2rem 0.375rem 0.75rem;
+  margin: 0 0.5rem;
 }
 .dataTables_wrapper .dataTables_filter input {
-    border-radius: 8px;
-    border: 1px solid #cbd5e1;
-    padding: 0.375rem 1rem;
-    margin-left: 0.5rem;
-    min-width: 250px;
-    transition: all 0.2s;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  padding: 0.375rem 1rem;
+  margin-left: 0.5rem;
+  min-width: 250px;
+  transition: all 0.2s;
 }
 .dataTables_wrapper .dataTables_filter input:focus {
-    border-color: var(--primary);
-    box-shadow: 0 0 0 0.25rem rgba(200, 16, 46, 0.15);
-    outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 0.25rem rgba(200, 16, 46, 0.15);
+  outline: none;
 }
-
-/* Paginación */
 .dataTables_wrapper .pagination {
-    margin-bottom: 0;
-    gap: 4px;
+  margin-bottom: 0;
+  gap: 4px;
 }
 .dataTables_wrapper .page-link {
-    color: #475569;
-    border-radius: 6px;
-    border: 1px solid #e2e8f0;
-    padding: 0.375rem 0.75rem;
-    font-weight: 500;
-    transition: all 0.2s;
+  color: #475569;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  padding: 0.375rem 0.75rem;
+  font-weight: 500;
+  transition: all 0.2s;
 }
 .dataTables_wrapper .page-link:hover {
-    background-color: #f1f5f9;
-    color: var(--primary);
-    border-color: #cbd5e1;
+  background-color: #f1f5f9;
+  color: var(--primary);
+  border-color: #cbd5e1;
 }
 .dataTables_wrapper .page-item.active .page-link {
-    background-color: var(--primary);
-    border-color: var(--primary);
-    color: #fff;
+  background-color: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
 }
 .dataTables_wrapper .page-item.disabled .page-link {
-    color: #cbd5e1;
-    background-color: #f8fafc;
-    border-color: #e2e8f0;
+  color: #cbd5e1;
+  background-color: #f8fafc;
+  border-color: #e2e8f0;
 }
 .dataTables_wrapper .dataTables_info {
-    font-size: 0.875rem;
-    color: #64748b;
-    font-weight: 500;
+  font-size: 0.875rem;
+  color: #64748b;
+  font-weight: 500;
+}
+.dataTables_wrapper .dt-buttons {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.dataTables_wrapper .dt-buttons .btn {
+  font-size: 0.8rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: 8px;
+  font-weight: 500;
+  transition: all 0.2s;
+}
+.dataTables_wrapper .dt-buttons .btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15);
 }
 
 /* Botón "+" de la vista responsive */
 table.dataTable.dtr-inline.collapsed > tbody > tr > td.dtr-control:before {
-    background-color: var(--primary);
-    border: 2px solid #fff;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+  background-color: var(--primary);
+  border: 2px solid #fff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
 }
 
-/* ------------------------------------------------------------
-   7. ESTILOS ESPECÍFICOS DE MÓDULOS (Cards de Estadísticas, Reportes)
-   ------------------------------------------------------------ */
-.card-stat {
-  border: none;
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: 0 4px 12px rgba(0,0,0,.08);
-  transition: transform .2s;
-}
-.card-stat:hover { transform: translateY(-4px); }
-.card-stat .stat-icon { font-size: 2.5rem; opacity: .9; }
-.card-stat .stat-value { font-size: 2rem; font-weight: 800; }
-.card-stat.bg-rojo { background: linear-gradient(135deg, #c8102e, #8b0a1f); color: white; }
-.card-stat.bg-amarillo { background: linear-gradient(135deg, #ffcc00, #ff9900); color: #1a1a1a; }
-.card-stat.bg-oscuro { background: linear-gradient(135deg, #2c2c2c, #1a1a1a); color: white; }
-.card-stat.bg-azul { background: linear-gradient(135deg, #1e3a8a, #1e40af); color: white; }
-
-/* Tarjetas de Reportes */
-.stat-card { display: flex; align-items: center; gap: 1rem; padding: 1.25rem; background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border-left: 4px solid; transition: transform 0.2s ease, box-shadow 0.2s ease; }
-.stat-card:hover { transform: translateY(-3px); box-shadow: 0 6px 20px rgba(0,0,0,0.1); }
-.stat-card-primary { border-left-color: #0d6efd; }
-.stat-card-success { border-left-color: #198754; }
-.stat-card-danger { border-left-color: #dc3545; }
-.stat-card-info { border-left-color: #0dcaf0; }
-.stat-icon { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 10px; font-size: 1.5rem; flex-shrink: 0; }
-.stat-card-primary .stat-icon { background: #cfe2ff; color: #0d6efd; }
-.stat-card-success .stat-icon { background: #d1e7dd; color: #198754; }
-.stat-card-danger .stat-icon { background: #f8d7da; color: #dc3545; }
-.stat-card-info .stat-icon { background: #cff4fc; color: #0dcaf0; }
-.stat-value { font-size: 1.5rem; font-weight: 700; color: #1a1a1a; line-height: 1.2; }
-.stat-label { font-size: 0.8rem; color: #6c757d; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 500; }
-
-/* Elementos de atletas y records */
-.atleta-foto { width: 150px; height: 150px; border-radius: 50%; object-fit: cover; border: 5px solid var(--primary); box-shadow: 0 4px 12px rgba(0,0,0,.2); }
-.record-card { border-radius: 12px; padding: 1.25rem; text-align: center; color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,.1); }
-.nivel-badge { padding: .25rem .7rem; border-radius: 12px; font-size: .75rem; font-weight: 600;}
-.nivel-Novato { background:#94a3b8; color:#fff; }
-.nivel-Intermedio { background: var(--accent); color:#1a1a1a; }
-.nivel-Avanzado { background: var(--primary); color:#fff; }
-.nivel-Experto { background-color: #6f42c1; color: #fff; }
-
-/* ------------------------------------------------------------
-   8. RESPONSIVE (Móvil y Tablet)
-   ------------------------------------------------------------ */
-@media (max-width: 991.98px) {
-  .sidebar { display: none !important; }
-  .main-wrapper { margin-left: 0 !important; width: 100% !important; }
-  .content-area { padding: 1.25rem; }
-}
-
-@media (max-width: 767.98px) {
-  .content-area { padding: 1rem; }
-  .card-body { padding: 1rem; }
-  
-  /* DataTables en móvil */
-  .dataTables_wrapper .dataTables_filter { text-align: left; margin-top: 1rem; }
-  .dataTables_wrapper .dataTables_filter input { width: 100%; min-width: 100%; margin-left: 0; }
-  .dataTables_wrapper .dataTables_length { text-align: left; margin-bottom: 0.5rem; }
-  .dataTables_wrapper .col-sm-12 { flex: 0 0 100%; max-width: 100%; }
-  
-  /* Ajustes de tablas */
-  .table-responsive { overflow-x: auto !important; -webkit-overflow-scrolling: touch; }
-}
-
-/* ------------------------------------------------------------
-   9. IMPRESIÓN
-   ------------------------------------------------------------ */
-@media print {
-  .no-print, .sidebar, .topbar { display: none !important; }
-  body { background: #fff; }
-}
 
 /* ============================================================
-   ESTILOS ESPECÍFICOS DEL MÓDULO DE COMBATES
+   07. SELECT2 (GLOBAL + FEEDBACK DE VALIDACIÓN)
    ============================================================ */
-
-/* Select2 con validación (bordes verdes y rojos) */
-.select2-selection.is-invalid {
-    border-color: #dc3545 !important;
-    box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.25) !important;
+.select2-container--bootstrap-5 .select2-selection {
+  min-height: 42px;
+  border-radius: 8px;
+  border-color: #dee2e6;
 }
-.select2-selection.is-valid {
-    border-color: #198754 !important;
-    box-shadow: 0 0 0 0.2rem rgba(25, 135, 84, 0.25) !important;
+.select2-container--bootstrap-5 .select2-selection--single .select2-selection__rendered {
+  line-height: 40px;
+  padding-left: 14px;
 }
 .select2-selection__rendered {
-    padding-left: 12px !important;
+  padding-left: 12px !important;
 }
 
-/* Filas de tarjetas de puntuación */
+/* Feedback de validación (compatible con validaciones.js) */
+.select2-selection.is-invalid {
+  border-color: #dc3545 !important;
+  box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.25) !important;
+}
+.select2-selection.is-valid {
+  border-color: #198754 !important;
+  box-shadow: 0 0 0 0.2rem rgba(25, 135, 84, 0.25) !important;
+}
+
+
+/* ============================================================
+   08. MÓDULO DASHBOARD
+   ============================================================ */
+
+/* Tarjetas de estadísticas */
+.card-stat {
+  color: #fff;
+  border: none;
+  border-radius: 12px;
+  min-height: 110px;
+  cursor: default;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+}
+.card-stat:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+}
+.card-stat .stat-value {
+  font-size: 2.2rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.card-stat .stat-label {
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+.card-stat .stat-icon {
+  font-size: 2.8rem;
+  opacity: 0.3;
+}
+
+/* Variantes de color standalone (funcionan en cualquier elemento) */
+.bg-rojo     { background: linear-gradient(135deg, #c8102e, #8b0a1f); color: #fff; }
+.bg-amarillo { background: linear-gradient(135deg, #ffc107, #d39e00); color: #1a1a1a; }
+.bg-oscuro   { background: linear-gradient(135deg, #212529, #343a40); color: #fff; }
+.bg-azul     { background: linear-gradient(135deg, #0d6efd, #0a58ca); color: #fff; }
+.bg-verde    { background: linear-gradient(135deg, #198754, #157347); color: #fff; }
+
+
+/* ============================================================
+   09. MÓDULO COMBATES
+   ============================================================ */
+
+/* --- 09.1 Filas de tarjetas de puntuación (form) --- */
 .tarjeta-row {
-    background: #f8f9fa;
-    padding: 10px;
-    border-radius: 8px;
-    border: 1px solid #e9ecef;
-    transition: background 0.15s ease;
+  background: #f8f9fa;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid #e9ecef;
+  transition: background 0.15s ease;
 }
 .tarjeta-row:hover {
-    background: #f1f3f5;
+  background: #f1f3f5;
 }
 
 /* Advertencia de atleta duplicado */
 #mismoAtletaWarning {
-    animation: fadeInWarning 0.3s ease;
+  animation: fadeInWarning 0.3s ease;
 }
 @keyframes fadeInWarning {
-    from { opacity: 0; transform: translateY(-5px); }
-    to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translateY(-5px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
-/* ============================================================
-   ESTILOS DEL MÓDULO DE COMBATES - FICHA (ver.php)
-   ============================================================ */
 
-/* Fight Card */
+/* --- 09.2 Ficha del combate (ver.php) --- */
 .fight-card {
-    border-radius: 20px;
-    overflow: hidden;
-    background-color: #f8fafc;
+  border-radius: 20px;
+  overflow: hidden;
+  background-color: #f8fafc;
 }
-
-/* Fotos de los boxeadores */
 .fighter-photo {
-    width: 130px;
-    height: 130px;
-    object-fit: cover;
+  width: 130px;
+  height: 130px;
+  object-fit: cover;
 }
 .fighter-photo-local {
-    border: 4px solid #dc3545;
+  border: 4px solid #dc3545;
 }
 .fighter-photo-visitante {
-    border: 4px solid #0d6efd;
+  border: 4px solid #0d6efd;
 }
-
-/* Icono cuando no hay foto */
 .fighter-icon {
-    font-size: 7.5rem;
+  font-size: 7.5rem;
 }
-
-/* Círculo del resultado central */
 .result-circle {
-    width: 90px;
-    height: 90px;
+  width: 90px;
+  height: 90px;
 }
 
 /* Banner del ganador (dorado) */
 .winner-banner {
-    background: linear-gradient(135deg, #fef08a 0%, #fde047 100%);
-    border: 1px solid #eab308;
-    box-shadow: 0 4px 12px rgba(234, 179, 8, 0.2);
+  background: linear-gradient(135deg, #fef08a 0%, #fde047 100%);
+  border: 1px solid #eab308;
+  box-shadow: 0 4px 12px rgba(234, 179, 8, 0.2);
 }
-.winner-text {
-    color: #713f12;
-    letter-spacing: 1px;
-}
-.winner-icon {
-    color: #ca8a04;
-}
+.winner-text { color: #713f12; letter-spacing: 1px; }
+.winner-icon { color: #ca8a04; }
 
 /* Banner de empate (gris) */
 .draw-banner {
-    background: linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%);
-    border: 1px solid #94a3b8;
-    box-shadow: 0 4px 12px rgba(148, 163, 184, 0.2);
+  background: linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%);
+  border: 1px solid #94a3b8;
+  box-shadow: 0 4px 12px rgba(148, 163, 184, 0.2);
 }
-.draw-text {
-    color: #334155;
-    letter-spacing: 1px;
-}
-.draw-icon {
-    color: #64748b;
-}
+.draw-text { color: #334155; letter-spacing: 1px; }
+.draw-icon { color: #64748b; }
 
 /* Banner de pendiente (amarillo) */
 .pending-banner {
-    background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
-    border: 1px solid #f59e0b;
-    box-shadow: 0 4px 12px rgba(245, 158, 11, 0.2);
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  border: 1px solid #f59e0b;
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.2);
 }
-.pending-text {
-    color: #92400e;
+.pending-text { color: #92400e; letter-spacing: 1px; }
+.pending-icon { color: #d97706; }
+
+/* Etiquetas e iconos compartidos */
+.info-label {
+  font-size: 0.75rem;
+  letter-spacing: 0.5px;
+}
+.empty-icon {
+  font-size: 4rem;
+}
+
+/* --- 09.3 Emparejamiento (sugerir.php) --- */
+.suggestion-photo {
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  border-width: 3px !important;
+  border-style: solid;
+}
+.suggestion-icon {
+  font-size: 4rem;
+}
+.suggestion-vs {
+  width: 50px;
+  height: 50px;
+}
+
+/* --- 09.4 Listado de combates (index.php) --- */
+#tablaCombates {
+  border-radius: 12px;
+  overflow: hidden;
+}
+#tablaCombates thead th {
+  background: #1a1a1a;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  border: none;
+  padding: 1rem 0.75rem;
+  white-space: nowrap;
+}
+#tablaCombates tbody td {
+  padding: 0.85rem 0.75rem;
+  vertical-align: middle;
+  color: #334155;
+  border-bottom: 1px solid #f1f5f9;
+}
+#tablaCombates tbody tr:hover {
+  background-color: #f8fafc;
+}
+#tablaCombates .btn-sm {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  transition: all 0.2s;
+}
+#tablaCombates .btn-sm:hover {
+  transform: translateY(-1px);
+}
+#tablaCombates .badge {
+  font-size: 0.75rem;
+  padding: 0.35rem 0.75rem;
+  font-weight: 600;
+}
+
+
+/* ============================================================
+   10. MÓDULO ATLETAS
+   ============================================================ */
+
+/* --- 10.1 Formulario --- */
+#dropZone {
+  cursor: pointer;
+  transition: all 0.3s;
+}
+#dropZone.drag-over {
+  background-color: #e7f5ff !important;
+  border-color: #0d6efd !important;
+}
+.drop-zone-icon {
+  font-size: 3rem;
+  color: #6c757d;
+}
+.foto-thumb {
+  width: 120px;
+  height: 120px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+/* --- 10.2 Ficha del atleta (ver.php) --- */
+.card-perfil {
+  border-radius: 16px;
+  overflow: hidden;
+}
+.foto-container {
+  height: 350px;
+  background-color: #f1f5f9;
+  position: relative;
+}
+.foto-perfil {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+.icono-foto {
+  font-size: 8rem;
+}
+.badge-nivel-grande {
+  font-size: 1rem;
+  padding: 0.6rem 1.2rem;
+}
+
+/* Tarjetas de récord */
+.record-vic { background: linear-gradient(135deg, #16a34a, #15803d); }
+.record-der { background: linear-gradient(135deg, #dc2626, #991b1b); }
+.record-emp { background: linear-gradient(135deg, #6b7280, #374151); }
+.record-tot { background: linear-gradient(135deg, #1a1a1a, #000); }
+.record-lbl { letter-spacing: 1px; }
+
+/* Nombre del documento (truncado) */
+.doc-nombre {
+  max-width: 180px;
+}
+
+/* Badges de nivel (legacy, por si acaso) */
+.nivel-badge {
+  padding: 0.25rem 0.7rem;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.nivel-Novato     { background: #94a3b8; color: #fff; }
+.nivel-Intermedio { background: var(--accent); color: #1a1a1a; }
+.nivel-Avanzado   { background: var(--primary); color: #fff; }
+.nivel-Experto    { background-color: #6f42c1; color: #fff; }
+
+
+/* ============================================================
+   11. MÓDULO REPORTES
+   ============================================================ */
+
+/* --- 11.1 Layout general --- */
+.reportes-page { padding-bottom: 4rem; }
+
+.page-title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: #1a1a1a;
+  margin-bottom: 0.25rem;
+}
+.page-title i { color: #c8102e; }
+.page-subtitle { color: #6c757d; margin: 0; font-size: 0.95rem; }
+
+/* --- 11.2 Tarjetas de resumen --- */
+.stat-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.25rem;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  border-left: 4px solid;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+}
+.stat-card-primary { border-left-color: #0d6efd; }
+.stat-card-success { border-left-color: #198754; }
+.stat-card-danger  { border-left-color: #dc3545; }
+.stat-card-info    { border-left-color: #0dcaf0; }
+
+.stat-card .stat-icon {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  font-size: 1.5rem;
+  flex-shrink: 0;
+}
+.stat-card-primary .stat-icon { background: #cfe2ff; color: #0d6efd; }
+.stat-card-success .stat-icon { background: #d1e7dd; color: #198754; }
+.stat-card-danger  .stat-icon { background: #f8d7da; color: #dc3545; }
+.stat-card-info    .stat-icon { background: #cff4fc; color: #0dcaf0; }
+
+.stat-card .stat-content { flex: 1; min-width: 0; }
+.stat-card .stat-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #1a1a1a;
+  line-height: 1.2;
+}
+.stat-card .stat-label {
+  font-size: 0.8rem;
+  color: #6c757d;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-weight: 500;
+}
+
+/* --- 11.3 Filtros --- */
+.filters-card {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+}
+.filters-header {
+  padding: 1rem 1.5rem;
+  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+  border-bottom: 1px solid #dee2e6;
+}
+.filters-title {
+  margin: 0;
+  font-weight: 600;
+  color: #495057;
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.filters-card form { padding: 1.5rem; }
+
+.filter-label {
+  display: block;
+  font-weight: 600;
+  color: #495057;
+  font-size: 0.85rem;
+  margin-bottom: 0.5rem;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+.filter-label i { color: #c8102e; margin-right: 0.25rem; }
+
+/* --- 11.4 Selector de tipo de reporte --- */
+.report-type-selector {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.75rem;
+}
+.report-type-input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.report-type-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  background: #fff;
+  border: 2px solid #e9ecef;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-weight: 500;
+  color: #495057;
+  text-align: center;
+  min-height: 90px;
+}
+.report-type-label i {
+  font-size: 1.5rem;
+  color: #6c757d;
+  transition: all 0.2s ease;
+}
+.report-type-label span { font-size: 0.85rem; }
+.report-type-label:hover {
+  border-color: #c8102e;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(200, 16, 46, 0.15);
+}
+.report-type-label:hover i { color: #c8102e; }
+.report-type-input:checked + .report-type-label {
+  background: linear-gradient(135deg, #c8102e 0%, #a00d24 100%);
+  border-color: #c8102e;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(200, 16, 46, 0.3);
+  transform: translateY(-2px);
+}
+.report-type-input:checked + .report-type-label i { color: #fff; }
+
+/* --- 11.5 Encabezado del reporte --- */
+.report-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.report-header-left {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.report-title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #1a1a1a;
+}
+.report-badge {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  background: #e9ecef;
+  color: #495057;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.btn-export {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1.25rem;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(220, 53, 69, 0.3);
+  transition: all 0.2s ease;
+}
+.btn-export:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(220, 53, 69, 0.4);
+}
+
+/* --- 11.6 Tabla de reporte --- */
+.report-card {
+  border: none;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+}
+.report-table { margin: 0; }
+.report-table thead th {
+  background: #1a1a1a;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 1rem;
+  border: none;
+}
+.report-table tbody td {
+  padding: 0.85rem 1rem;
+  vertical-align: middle;
+  border-bottom: 1px solid #f1f3f5;
+  font-size: 0.9rem;
+}
+.report-row { transition: background 0.15s ease; }
+.report-row:hover { background: #f8f9fa; }
+
+.row-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background: #e9ecef;
+  color: #495057;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.cedula-text {
+  font-family: 'Courier New', monospace;
+  font-size: 0.85rem;
+  color: #495057;
+  background: #f8f9fa;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+}
+
+/* Celda del atleta con avatar */
+.atleta-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.atleta-avatar {
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #c8102e 0%, #a00d24 100%);
+  color: #fff;
+  border-radius: 50%;
+  font-weight: 700;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+.atleta-info { display: flex; flex-direction: column; }
+.atleta-info strong { font-size: 0.9rem; color: #1a1a1a; }
+
+.club-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  color: #495057;
+}
+
+.badge-level {
+  padding: 0.35rem 0.7rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: 6px;
+}
+
+.stat-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.stat-win  { background: #d1e7dd; color: #0a3622; }
+.stat-loss { background: #f8d7da; color: #58151c; }
+.stat-draw { background: #e2e3e5; color: #2b2f32; }
+
+.total-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 28px;
+  background: #1a1a1a;
+  color: #fff;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+/* Win rate con barra */
+.win-rate-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+.win-rate-bar {
+  width: 80px;
+  height: 8px;
+  background: #e9ecef;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.win-rate-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.5s ease;
+}
+.win-rate-text {
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+/* --- 11.7 Estados (vacío / bienvenida / carga) --- */
+.empty-state {
+  text-align: center;
+  padding: 4rem 2rem;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+.empty-state-icon {
+  font-size: 4rem;
+  color: #dee2e6;
+  margin-bottom: 1rem;
+}
+.empty-state h4 { color: #495057; font-weight: 600; }
+.empty-state p  { color: #6c757d; }
+
+.welcome-state {
+  text-align: center;
+  padding: 4rem 2rem;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+.welcome-icon {
+  font-size: 5rem;
+  color: #dee2e6;
+  margin-bottom: 1.5rem;
+}
+.welcome-state h4 {
+  color: #1a1a1a;
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+}
+.welcome-state p {
+  color: #6c757d;
+  margin-bottom: 2rem;
+}
+.welcome-hints {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+  max-width: 800px;
+  margin: 0 auto;
+}
+.hint-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: #f8f9fa;
+  border-radius: 10px;
+  text-align: left;
+}
+.hint-item i { font-size: 1.5rem; }
+.hint-item span {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #495057;
+}
+
+.loading-overlay {
+  display: none;
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(255, 255, 255, 0.9);
+  z-index: 9999;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+}
+.loading-overlay.active { display: flex; }
+
+.loading-spinner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.spinner-ring {
+  width: 60px;
+  height: 60px;
+  border: 4px solid #e9ecef;
+  border-top-color: #c8102e;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+.loading-text {
+  margin-top: 1.5rem;
+  color: #495057;
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+#resultadosContainer { transition: opacity 0.3s ease; }
+#resultadosContainer.loading { opacity: 0.3; }
+
+
+/* ============================================================
+   12. RESPONSIVE
+   ============================================================ */
+
+/* --- 12.1 Tablet --- */
+@media (max-width: 991.98px) {
+  .sidebar { display: none !important; }
+  .main-wrapper { margin-left: 0 !important; width: 100% !important; }
+  .content-area { padding: 1.25rem; }
+
+  .dataTables_wrapper .dataTables_filter {
+    text-align: left;
+    margin-top: 1rem;
+  }
+  .dataTables_wrapper .dataTables_filter label {
+    justify-content: flex-start;
+    width: 100%;
+  }
+  .dataTables_wrapper .dataTables_filter input {
+    width: 100%;
+    min-width: 100%;
+  }
+  .dataTables_wrapper .dt-buttons { width: 100%; }
+  .dataTables_wrapper .dataTables_info {
+    text-align: center;
+    margin-bottom: 0.5rem;
+  }
+  .dataTables_wrapper .dataTables_paginate { text-align: center; }
+
+  .report-type-selector {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
+}
+
+/* --- 12.2 Móvil --- */
+@media (max-width: 767.98px) {
+  .content-area { padding: 1rem; }
+  .card-body { padding: 1rem; }
+
+  .dataTables_wrapper .dataTables_filter { text-align: left; margin-top: 1rem; }
+  .dataTables_wrapper .dataTables_filter input { width: 100%; min-width: 100%; margin-left: 0; }
+  .dataTables_wrapper .dataTables_length { text-align: left; margin-bottom: 0.5rem; }
+  .dataTables_wrapper .col-sm-12 { flex: 0 0 100%; max-width: 100%; }
+
+  .table-responsive {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #tablaCombates { font-size: 0.85rem; }
+  #tablaCombates thead th,
+  #tablaCombates tbody td { padding: 0.6rem 0.5rem; }
+  #tablaCombates .btn-sm { width: 28px; height: 28px; }
+
+  .llaves-container .card { min-width: 150px; }
+  .combate-item .col-5 .small { font-size: 0.65rem; }
+
+  .report-type-selector { grid-template-columns: 1fr; }
+  .stat-card { padding: 1rem; }
+  .stat-card .stat-value { font-size: 1.25rem; }
+  .report-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .card-stat .stat-value { font-size: 1.6rem; }
+  .card-stat .stat-icon  { font-size: 2rem; }
+}
+
+
+/* ============================================================
+   13. IMPRESIÓN
+   ============================================================ */
+@media print {
+  .no-print,
+  .sidebar,
+  .topbar {
+    display: none !important;
+  }
+  body { background: #fff; }
+}
+/* ============================================================
+   14. MÓDULO AUTH (LOGIN)
+   ============================================================ */
+.auth-body {
+    background: linear-gradient(135deg, #1a1a1a 0%, #c8102e 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    padding: 1rem 0;
+}
+
+.login-card {
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+    padding: 2.5rem;
+    max-width: 420px;
+    margin: auto;
+    animation: loginCardIn 0.4s ease-out;
+}
+
+@keyframes loginCardIn {
+    from { opacity: 0; transform: translateY(15px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.login-card .login-icon {
+    font-size: 4rem;
+    color: #c8102e;
+    display: inline-block;
+    margin-bottom: 0.5rem;
+}
+
+.login-card .login-title {
+    color: #c8102e;
+    font-weight: 800;
+    margin-bottom: 0.25rem;
     letter-spacing: 1px;
 }
-.pending-icon {
-    color: #d97706;
+
+.login-card .form-control,
+.login-card .form-control-lg {
+    border-radius: 10px;
+    padding: 0.75rem 1rem;
+    font-size: 1rem;
 }
 
-/* Etiquetas de información */
-.info-label {
-    font-size: 0.75rem;
+.login-card .input-group .form-control {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+.login-card .input-group .btn {
+    border-top-right-radius: 10px;
+    border-bottom-right-radius: 10px;
+    padding-left: 1rem;
+    padding-right: 1rem;
+}
+
+.login-card .btn-primary {
+    border-radius: 10px;
+    padding: 0.75rem 1rem;
+    font-weight: 600;
     letter-spacing: 0.5px;
+    transition: all 0.2s ease;
 }
 
-/* Icono de estado vacío */
-.empty-icon {
-    font-size: 4rem;
-}
-/* ============================================================
-   ESTILOS PARA EL EMPAREJAMIENTO (Sugerir)
-   ============================================================ */
-
-.suggestion-photo {
-    width: 80px;
-    height: 80px;
-    object-fit: cover;
-    border-width: 3px !important;
-    border-style: solid;
+.login-card .btn-primary:not(:disabled):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(200, 16, 46, 0.4);
 }
 
-.suggestion-icon {
-    font-size: 4rem;
-}
-
-.suggestion-vs {
-    width: 50px;
-    height: 50px;
-}
-
-.empty-icon {
-    font-size: 4rem;
-}
-/* ============================================================
-   DATATABLES PROFESIONAL - LISTADO DE COMBATES
-   ============================================================ */
-
-/* Contenedor general */
-.dataTables_wrapper {
-    padding: 0;
-}
-
-/* Barra superior: Botones + Buscador */
-.dataTables_wrapper .dt-buttons {
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-}
-
-.dataTables_wrapper .dt-buttons .btn {
-    font-size: 0.8rem;
-    padding: 0.4rem 0.9rem;
-    border-radius: 8px;
-    font-weight: 500;
-    transition: all 0.2s;
-}
-
-.dataTables_wrapper .dt-buttons .btn:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 3px 8px rgba(0,0,0,0.15);
-}
-
-/* Buscador */
-.dataTables_wrapper .dataTables_filter {
-    text-align: right;
-}
-
-.dataTables_wrapper .dataTables_filter label {
-    font-weight: 500;
-    color: #64748b;
-    font-size: 0.85rem;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.5rem;
-}
-
-.dataTables_wrapper .dataTables_filter input {
-    border-radius: 8px;
-    border: 1px solid #cbd5e1;
-    padding: 0.45rem 1rem;
-    min-width: 220px;
+.login-card .alert {
+    border-radius: 10px;
     font-size: 0.9rem;
-    transition: all 0.2s;
 }
 
-.dataTables_wrapper .dataTables_filter input:focus {
-    border-color: #c8102e;
-    box-shadow: 0 0 0 0.2rem rgba(200, 16, 46, 0.15);
-    outline: none;
-}
-
-/* Tabla */
-#tablaCombates {
-    border-radius: 12px;
-    overflow: hidden;
-}
-
-#tablaCombates thead th {
-    background: #1a1a1a;
-    color: #fff;
-    font-size: 0.8rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    border: none;
-    padding: 1rem 0.75rem;
-    white-space: nowrap;
-}
-
-#tablaCombates tbody td {
-    padding: 0.85rem 0.75rem;
-    vertical-align: middle;
-    color: #334155;
-    border-bottom: 1px solid #f1f5f9;
-}
-
-#tablaCombates tbody tr:hover {
-    background-color: #f8fafc;
-}
-
-/* Botones de acción dentro de la tabla */
-#tablaCombates .btn-sm {
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 8px;
-    transition: all 0.2s;
-}
-
-#tablaCombates .btn-sm:hover {
-    transform: translateY(-1px);
-}
-
-/* Badge de resultado */
-#tablaCombates .badge {
-    font-size: 0.75rem;
-    padding: 0.35rem 0.75rem;
-    font-weight: 600;
-}
-
-/* Paginación */
-.dataTables_wrapper .dataTables_paginate {
-    margin-top: 0;
-}
-
-.dataTables_wrapper .pagination {
-    margin: 0;
-    gap: 4px;
-}
-
-.dataTables_wrapper .page-link {
-    color: #475569;
-    border-radius: 8px;
-    border: 1px solid #e2e8f0;
-    padding: 0.4rem 0.75rem;
-    font-weight: 500;
-    font-size: 0.85rem;
-    transition: all 0.2s;
-}
-
-.dataTables_wrapper .page-link:hover {
-    background-color: #f1f5f9;
-    color: #c8102e;
-    border-color: #cbd5e1;
-}
-
-.dataTables_wrapper .page-item.active .page-link {
-    background-color: #c8102e;
-    border-color: #c8102e;
-    color: #fff;
-}
-
-.dataTables_wrapper .page-item.disabled .page-link {
-    color: #cbd5e1;
-    background-color: #f8fafc;
-    border-color: #e2e8f0;
-}
-
-/* Info de registros */
-.dataTables_wrapper .dataTables_info {
-    font-size: 0.85rem;
-    color: #64748b;
-    font-weight: 500;
-    padding-top: 0.5rem;
-}
-
-/* Procesamiento (loading) */
-.dataTables_wrapper .dataTables_processing {
-    background: rgba(255,255,255,0.9);
-    border-radius: 12px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-    padding: 1rem 2rem;
-    font-weight: 600;
-    color: #c8102e;
-}
-
-/* ============================================================
-   RESPONSIVE: TABLET Y MÓVIL
-   ============================================================ */
-@media (max-width: 991.98px) {
-    /* El buscador ocupa todo el ancho */
-    .dataTables_wrapper .dataTables_filter {
-        text-align: left;
-        margin-top: 1rem;
+/* Responsive login */
+@media (max-width: 480px) {
+    .login-card {
+        padding: 1.75rem 1.25rem;
+        border-radius: 12px;
     }
-
-    .dataTables_wrapper .dataTables_filter label {
-        justify-content: flex-start;
-        width: 100%;
-    }
-
-    .dataTables_wrapper .dataTables_filter input {
-        width: 100%;
-        min-width: 100%;
-    }
-
-    /* Los botones se acomodan en varias líneas */
-    .dataTables_wrapper .dt-buttons {
-        width: 100%;
-    }
-
-    /* La información y la paginación se apilan */
-    .dataTables_wrapper .dataTables_info {
-        text-align: center;
-        margin-bottom: 0.5rem;
-    }
-
-    .dataTables_wrapper .dataTables_paginate {
-        text-align: center;
-    }
-}
-
-@media (max-width: 767.98px) {
-    /* La tabla tiene scroll horizontal */
-    #tablaCombates {
-        font-size: 0.85rem;
-    }
-
-    #tablaCombates thead th,
-    #tablaCombates tbody td {
-        padding: 0.6rem 0.5rem;
-    }
-
-    /* Los botones de acción más compactos */
-    #tablaCombates .btn-sm {
-        width: 28px;
-        height: 28px;
-    }
-
-    /* El contenedor de la tabla permite scroll horizontal */
-    .table-responsive,
-    .dataTables_wrapper {
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-    }
+    .login-card .login-icon  { font-size: 3rem; }
+    .login-card .login-title { font-size: 1.5rem; }
 }
