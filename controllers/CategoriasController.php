@@ -1,20 +1,17 @@
 <?php
 /**
  * Controlador de Categorías
- * @version 2.0 - Toasts, validaciones con Regex, sin redirect loop
+ * 
+ * v3.0 — Validators::textoGenerico/peso. reRenderForm() unificado.
+ *        index() usa todosConConteo() (sin N+1). Pasa $scriptsModulo.
  */
 class CategoriasController extends Controller {
     
     public function index(): void {
         try {
             $this->requireRol(['Administrador']);
-            $categorias = (new Categoria())->todos();
-            $modelo = new Categoria();
-            $atletasPorCategoria = [];
-            foreach ($categorias as $c) {
-                $atletasPorCategoria[$c['id_categoria']] = $modelo->contarAtletas((int)$c['id_categoria']);
-            }
-            $this->view('categorias/index', compact('categorias', 'atletasPorCategoria'));
+            $categorias = (new Categoria())->todosConConteo();
+            $this->view('categorias/index', compact('categorias'));
         } catch (Exception $e) {
             error_log("[CategoriasController::index] " . $e->getMessage());
             $_SESSION['error'] = "Error al cargar la lista de categorías";
@@ -25,21 +22,23 @@ class CategoriasController extends Controller {
     public function form(): void {
         try {
             $this->requireRol(['Administrador']);
-            $id = (int)($_GET['id'] ?? 0);
-            $categoria = null;
-            $errores = [];
-            $old = [];
+            $id        = (int)($_GET['id'] ?? 0);
+            $categoria = [];
+            $errores   = [];
+            $stats     = ['atletas' => 0];
             
             if ($id > 0) {
-                $categoria = (new Categoria())->obtener($id);
-                if (!$categoria) {
-                    $_SESSION['error'] = "Categoría no encontrada";
-                    $this->redirect('index.php?c=categorias&a=index');
-                    return;
-                }
+                $m = new Categoria();
+                $categoria = $m->obtener($id);
+                if (!$categoria) throw new Exception("Categoría no encontrada");
+                $stats = ['atletas' => $m->contarAtletas($id)];
             }
             
-            $this->view('categorias/form', compact('categoria', 'errores', 'old'));
+            $scriptsModulo = ['public/js/categorias.js'];
+            
+            $this->view('categorias/form', compact(
+                'categoria', 'errores', 'stats', 'scriptsModulo'
+            ));
         } catch (Exception $e) {
             $_SESSION['error'] = $e->getMessage();
             $this->redirect('index.php?c=categorias&a=index');
@@ -48,70 +47,64 @@ class CategoriasController extends Controller {
     
     public function guardar(): void {
         $this->requireRol(['Administrador']);
-        $id = (int)($_POST['id'] ?? 0);
+        $id      = (int)($_POST['id'] ?? 0);
         $errores = [];
-        $old = $_POST;
         
         try {
-            // ==================== VALIDACIONES CON REGEX ====================
-            
-            // --- Nombre ---
+            // ==================== NOMBRE ====================
             $nombre = trim($_POST['nombre_categoria'] ?? '');
             if ($nombre === '') {
                 $errores['nombre_categoria'] = 'El nombre de la categoría es obligatorio';
-            } elseif (mb_strlen($nombre) < 2) {
-                $errores['nombre_categoria'] = 'El nombre debe tener al menos 2 caracteres';
-            } elseif (mb_strlen($nombre) > 50) {
-                $errores['nombre_categoria'] = 'El nombre no puede superar los 50 caracteres';
-            } elseif (!preg_match('/^[a-zA-Z0-9áéíóúñÑÁÉÍÓÚ\s\-\.]+$/u', $nombre)) {
-                $errores['nombre_categoria'] = 'Solo letras, números, espacios, guiones y puntos';
+            } else {
+                try {
+                    $nombre = Validators::textoGenerico($nombre, 'Nombre de la categoría', 2, 50);
+                    $m = new Categoria();
+                    if ($m->existeNombre($nombre, $id > 0 ? $id : null)) {
+                        $errores['nombre_categoria'] = 'Ya existe una categoría con ese nombre';
+                    }
+                } catch (InvalidArgumentException $e) {
+                    $errores['nombre_categoria'] = $e->getMessage();
+                }
             }
             
-            // --- Pesos ---
+            // ==================== PESOS ====================
             $pesoMin = ($_POST['peso_min'] ?? '') !== '' ? $_POST['peso_min'] : null;
             $pesoMax = ($_POST['peso_max'] ?? '') !== '' ? $_POST['peso_max'] : null;
             
-            if ($pesoMin !== null && !is_numeric($pesoMin)) {
-                $errores['peso_min'] = 'El peso mínimo debe ser un número';
-            } elseif ($pesoMin !== null && (float)$pesoMin < 0) {
-                $errores['peso_min'] = 'El peso mínimo no puede ser negativo';
-            } elseif ($pesoMin !== null && (float)$pesoMin > 999.99) {
-                $errores['peso_min'] = 'El peso mínimo no puede superar 999.99 kg';
+            $modelo = new Categoria();
+            
+            if ($pesoMin !== null) {
+                try { $modelo->setPesoMin($pesoMin); }
+                catch (InvalidArgumentException $e) { $errores['peso_min'] = $e->getMessage(); }
+            }
+            if ($pesoMax !== null) {
+                try { $modelo->setPesoMax($pesoMax); }
+                catch (InvalidArgumentException $e) { $errores['peso_max'] = $e->getMessage(); }
+            }
+            if (empty($errores['peso_min']) && empty($errores['peso_max'])) {
+                try { $modelo->validarRangoPesos(); }
+                catch (InvalidArgumentException $e) { $errores['peso_max'] = $e->getMessage(); }
             }
             
-            if ($pesoMax !== null && !is_numeric($pesoMax)) {
-                $errores['peso_max'] = 'El peso máximo debe ser un número';
-            } elseif ($pesoMax !== null && (float)$pesoMax < 0) {
-                $errores['peso_max'] = 'El peso máximo no puede ser negativo';
-            } elseif ($pesoMax !== null && (float)$pesoMax > 999.99) {
-                $errores['peso_max'] = 'El peso máximo no puede superar 999.99 kg';
-            }
-            
-            if ($pesoMin !== null && $pesoMax !== null && (float)$pesoMax <= (float)$pesoMin) {
-                $errores['peso_max'] = 'El peso máximo debe ser mayor que el peso mínimo';
-            }
-            
-            // ==================== SI HAY ERRORES, MOSTRAR TOAST Y RE-RENDERIZAR ====================
+            // ==================== RE-RENDER SI HAY ERRORES ====================
             if (!empty($errores)) {
                 $_SESSION['error_toast'] = 'Error: ' . implode(' | ', array_values($errores));
-                $categoria = $old;
-                $this->view('categorias/form', compact('categoria', 'errores', 'old'));
+                $this->reRenderForm($id, $errores);
                 return;
             }
             
             // ==================== GUARDAR ====================
             $datos = [
                 'nombre_categoria' => $nombre,
-                'peso_min' => $pesoMin,
-                'peso_max' => $pesoMax,
+                'peso_min'         => $pesoMin,
+                'peso_max'         => $pesoMax,
             ];
             
-            $m = new Categoria();
             if ($id > 0) {
-                $m->actualizar($id, $datos);
+                $modelo->actualizar($id, $datos);
                 $mensaje = "Categoría actualizada correctamente";
             } else {
-                $m->crear($datos);
+                $modelo->crear($datos);
                 $mensaje = "Categoría creada correctamente";
             }
             
@@ -120,16 +113,33 @@ class CategoriasController extends Controller {
             
         } catch (InvalidArgumentException $e) {
             $_SESSION['error_toast'] = $e->getMessage();
-            $errores['general'] = $e->getMessage();
-            $categoria = $old;
-            $this->view('categorias/form', compact('categoria', 'errores', 'old'));
+            $this->reRenderForm($id, ['general' => $e->getMessage()]);
         } catch (Exception $e) {
             error_log("[CategoriasController::guardar] " . $e->getMessage());
             $_SESSION['error_toast'] = "Error al guardar: " . $e->getMessage();
-            $errores['general'] = "Error al guardar: " . $e->getMessage();
-            $categoria = $old;
-            $this->view('categorias/form', compact('categoria', 'errores', 'old'));
+            $this->reRenderForm($id, ['general' => "Error al guardar: " . $e->getMessage()]);
         }
+    }
+    
+    private function reRenderForm(int $id, array $errores): void {
+        $m = new Categoria();
+        $categoria = ($id > 0) ? $m->obtener($id) : [];
+        
+        if (!empty($_POST)) {
+            $categoria = array_merge($categoria ?: [], [
+                'id_categoria'     => $id,
+                'nombre_categoria' => trim($_POST['nombre_categoria'] ?? ''),
+                'peso_min'         => ($_POST['peso_min'] ?? '') !== '' ? $_POST['peso_min'] : null,
+                'peso_max'         => ($_POST['peso_max'] ?? '') !== '' ? $_POST['peso_max'] : null,
+            ]);
+        }
+        
+        $stats = ($id > 0) ? ['atletas' => $m->contarAtletas($id)] : ['atletas' => 0];
+        $scriptsModulo = ['public/js/categorias.js'];
+        
+        $this->view('categorias/form', compact(
+            'categoria', 'errores', 'stats', 'scriptsModulo'
+        ));
     }
     
     public function eliminar(): void {
@@ -139,9 +149,11 @@ class CategoriasController extends Controller {
             if ($id <= 0) throw new InvalidArgumentException("ID de categoría inválido");
             $m = new Categoria();
             if (!$m->obtener($id)) throw new Exception("Categoría no encontrada");
-            if ($m->eliminar($id)) $_SESSION['ok'] = "Categoría eliminada correctamente";
-            else $_SESSION['error'] = "No se pudo eliminar la categoría";
-        } catch (Exception $e) { $_SESSION['error'] = $e->getMessage(); }
+            if ($m->eliminar($id)) $_SESSION['ok']    = "Categoría eliminada correctamente";
+            else                   $_SESSION['error'] = "No se pudo eliminar la categoría";
+        } catch (Exception $e) {
+            $_SESSION['error'] = $e->getMessage();
+        }
         $this->redirect('index.php?c=categorias&a=index');
     }
 }

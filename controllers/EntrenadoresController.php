@@ -1,21 +1,19 @@
 <?php
 /**
  * Controlador de Entrenadores
- * @version 4.0 - Regex estricta, Toasts, sin redirect loop
+ * 
+ * v6.1 — Validaciones con Validators::nombre() (unificado, sin espacios).
+ *        form() y reRenderForm() inyectan $scriptsModulo → entrenadores.js.
+ *        index() usa todosConClubes() (evita N+1).
  */
 class EntrenadoresController extends Controller {
     
     public function index(): void {
         try {
             $this->requireLogin();
-            $entrenadores = (new Entrenador())->todos();
-            $clubes = (new Club())->todos();
-            $modeloEnt = new Entrenador();
-            $clubesPorEntrenador = [];
-            foreach ($entrenadores as $e) {
-            $clubesPorEntrenador[$e['id_entrenador']] = $modeloEnt->clubesDe((int)$e['id_entrenador']);
-}
-            $this->view('entrenadores/index', compact('entrenadores', 'clubes','clubesPorEntrenador'));
+            $entrenadores = (new Entrenador())->todosConClubes();
+            $clubes       = (new Club())->todos();
+            $this->view('entrenadores/index', compact('entrenadores', 'clubes'));
         } catch (Exception $e) {
             error_log("[EntrenadoresController::index] " . $e->getMessage());
             $_SESSION['error'] = "Error al cargar la lista de entrenadores";
@@ -26,11 +24,11 @@ class EntrenadoresController extends Controller {
     public function form(): void {
         try {
             $this->requireRol(['Administrador', 'Entrenador']);
-            $id = (int)($_GET['id'] ?? 0);
-            $m = new Entrenador();
-            $entrenador = [];
+            $id              = (int)($_GET['id'] ?? 0);
+            $m               = new Entrenador();
+            $entrenador      = [];
             $clubesAsignados = [];
-            $errores = [];
+            $errores         = [];
             
             if ($id > 0) {
                 $entrenador = $m->obtener($id);
@@ -41,7 +39,11 @@ class EntrenadoresController extends Controller {
             $clubes = (new Club())->todos();
             $paises = Club::getPaises();
             
-            $this->view('entrenadores/form', compact('entrenador', 'clubes', 'clubesAsignados', 'errores', 'paises'));
+            $scriptsModulo = ['public/js/entrenadores.js'];
+            
+            $this->view('entrenadores/form', compact(
+                'entrenador', 'clubes', 'clubesAsignados', 'errores', 'paises', 'scriptsModulo'
+            ));
         } catch (Exception $e) {
             $_SESSION['error'] = $e->getMessage();
             $this->redirect('index.php?c=entrenadores&a=index');
@@ -50,79 +52,70 @@ class EntrenadoresController extends Controller {
     
     public function guardar(): void {
         $this->requireRol(['Administrador', 'Entrenador']);
-        $id = (int)($_POST['id'] ?? 0);
+        $id      = (int)($_POST['id'] ?? 0);
         $errores = [];
         
         try {
-            // ==================== VALIDACIONES CON REGEX ====================
-            
-            $regexNombre = '/^[a-zA-ZáéíóúñÑÁÉÍÓÚ\s\'\.\-]+$/u';
-            
-            // --- Primer nombre ---
+            // ==================== NOMBRES ====================
             $pnombre = trim($_POST['pnombre_entrenador'] ?? '');
             if ($pnombre === '') {
                 $errores['pnombre_entrenador'] = 'El primer nombre es obligatorio';
-            } elseif (mb_strlen($pnombre) < 2 || mb_strlen($pnombre) > 50) {
-                $errores['pnombre_entrenador'] = 'Debe tener entre 2 y 50 caracteres';
-            } elseif (!preg_match($regexNombre, $pnombre)) {
-                $errores['pnombre_entrenador'] = 'Solo letras, espacios, apóstrofes, puntos y guiones';
+            } else {
+                try { $pnombre = Validators::nombre($pnombre, 'Primer nombre', 2, 50); }
+                catch (InvalidArgumentException $e) { $errores['pnombre_entrenador'] = $e->getMessage(); }
             }
             
-            // --- Segundo nombre (opcional) ---
             $snombre = trim($_POST['snombre_entrenador'] ?? '');
-            if ($snombre !== '' && !preg_match($regexNombre, $snombre)) {
-                $errores['snombre_entrenador'] = 'Solo letras y espacios';
+            if ($snombre !== '') {
+                try { $snombre = Validators::nombre($snombre, 'Segundo nombre', 2, 50); }
+                catch (InvalidArgumentException $e) { $errores['snombre_entrenador'] = $e->getMessage(); }
             }
             
-            // --- Primer apellido ---
             $papellido = trim($_POST['apellido_entrenador'] ?? '');
             if ($papellido === '') {
                 $errores['apellido_entrenador'] = 'El primer apellido es obligatorio';
-            } elseif (mb_strlen($papellido) < 2 || mb_strlen($papellido) > 50) {
-                $errores['apellido_entrenador'] = 'Debe tener entre 2 y 50 caracteres';
-            } elseif (!preg_match($regexNombre, $papellido)) {
-                $errores['apellido_entrenador'] = 'Solo letras, espacios, apóstrofes, puntos y guiones';
+            } else {
+                try { $papellido = Validators::nombre($papellido, 'Primer apellido', 2, 50); }
+                catch (InvalidArgumentException $e) { $errores['apellido_entrenador'] = $e->getMessage(); }
             }
             
-            // --- Segundo apellido (opcional) ---
             $sapellido = trim($_POST['sapellido_entrenador'] ?? '');
-            if ($sapellido !== '' && !preg_match($regexNombre, $sapellido)) {
-                $errores['sapellido_entrenador'] = 'Solo letras y espacios';
+            if ($sapellido !== '') {
+                try { $sapellido = Validators::nombre($sapellido, 'Segundo apellido', 2, 50); }
+                catch (InvalidArgumentException $e) { $errores['sapellido_entrenador'] = $e->getMessage(); }
             }
             
-            // --- Cédula ---
-            $cedula = strtoupper(trim($_POST['cedula_entrenador'] ?? ''));
+            // ==================== CÉDULA ====================
+            $cedula = trim($_POST['cedula_entrenador'] ?? '');
             if ($cedula === '') {
                 $errores['cedula_entrenador'] = 'La cédula es obligatoria';
-            } elseif (!preg_match('/^[VEJP]?-?[0-9]{6,9}$/', $cedula)) {
-                $errores['cedula_entrenador'] = 'Formato inválido. Ejemplos: V-12345678, E-12345678, 12345678';
             } else {
-                $m = new Entrenador();
-                if ($m->existeCedula($cedula, $id > 0 ? $id : null)) {
-                    $errores['cedula_entrenador'] = 'Ya existe un entrenador con esa cédula';
+                try {
+                    $cedula = Validators::cedula($cedula);
+                    $m = new Entrenador();
+                    if ($m->existeCedula($cedula, $id > 0 ? $id : null)) {
+                        $errores['cedula_entrenador'] = 'Ya existe un entrenador con esa cédula';
+                    }
+                } catch (InvalidArgumentException $e) {
+                    $errores['cedula_entrenador'] = $e->getMessage();
                 }
             }
             
-            // --- Teléfono ---
+            // ==================== TELÉFONO ====================
             $telefono = trim($_POST['telefono'] ?? '');
             if ($telefono !== '') {
-                if (!preg_match('/^\+?[\d\s\-\(\)\.]+$/', $telefono)) {
-                    $errores['telefono'] = 'Solo números, +, -, (), espacios y puntos';
-                } else {
-                    $soloDigitos = preg_replace('/\D/', '', $telefono);
-                    if (strlen($soloDigitos) < 7) $errores['telefono'] = 'Mínimo 7 dígitos';
-                    elseif (strlen($soloDigitos) > 20) $errores['telefono'] = 'Máximo 20 dígitos';
-                }
+                try { $telefono = Validators::telefono($telefono, 'Teléfono'); }
+                catch (InvalidArgumentException $e) { $errores['telefono'] = $e->getMessage(); }
             }
             
-            // --- Correo ---
+            // ==================== CORREO ====================
             $correo = trim($_POST['correo'] ?? '');
             if ($correo !== '') {
-                $regexCorreo = '/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/';
-                if (!preg_match($regexCorreo, $correo)) $errores['correo'] = 'Correo electrónico inválido';
+                try { $correo = Validators::email($correo, 'Correo'); }
+                catch (InvalidArgumentException $e) { $errores['correo'] = $e->getMessage(); }
             }
             
-            // ==================== RE-RENDERIZAR SI HAY ERRORES ====================
+            // ==================== RE-RENDER SI HAY ERRORES ====================
             if (!empty($errores)) {
                 $_SESSION['error_toast'] = 'Error: ' . implode(' | ', array_values($errores));
                 $this->reRenderForm($id, $errores);
@@ -131,14 +124,14 @@ class EntrenadoresController extends Controller {
             
             // ==================== GUARDAR ====================
             $datos = [
-                'pnombre_entrenador' => $pnombre,
-                'snombre_entrenador' => $snombre ?: null,
-                'apellido_entrenador' => $papellido,
+                'pnombre_entrenador'   => $pnombre,
+                'snombre_entrenador'   => $snombre ?: null,
+                'apellido_entrenador'  => $papellido,
                 'sapellido_entrenador' => $sapellido ?: null,
-                'cedula_entrenador' => $cedula,
-                'telefono' => $telefono ?: null,
-                'correo' => $correo ?: null,
-                'activo' => isset($_POST['activo']) ? 1 : 0,
+                'cedula_entrenador'    => $cedula,
+                'telefono'             => $telefono ?: null,
+                'correo'               => $correo ?: null,
+                'activo'               => isset($_POST['activo']) ? 1 : 0,
             ];
             
             $m = new Entrenador();
@@ -150,7 +143,9 @@ class EntrenadoresController extends Controller {
                 $mensaje = "Entrenador creado correctamente";
             }
             
-            if ($id) $m->asignarClubes($id, $_POST['clubes'] ?? []);
+            if ($id) {
+                $m->asignarClubes($id, $_POST['clubes'] ?? []);
+            }
             
             $_SESSION['ok'] = $mensaje;
             $this->redirect('index.php?c=entrenadores&a=index');
@@ -171,25 +166,30 @@ class EntrenadoresController extends Controller {
         
         if (!empty($_POST)) {
             $entrenador = array_merge($entrenador ?: [], [
-                'id_entrenador' => $id,
-                'pnombre_entrenador' => trim($_POST['pnombre_entrenador'] ?? ''),
-                'snombre_entrenador' => trim($_POST['snombre_entrenador'] ?? ''),
-                'apellido_entrenador' => trim($_POST['apellido_entrenador'] ?? ''),
+                'id_entrenador'        => $id,
+                'pnombre_entrenador'   => trim($_POST['pnombre_entrenador']   ?? ''),
+                'snombre_entrenador'   => trim($_POST['snombre_entrenador']   ?? ''),
+                'apellido_entrenador'  => trim($_POST['apellido_entrenador']  ?? ''),
                 'sapellido_entrenador' => trim($_POST['sapellido_entrenador'] ?? ''),
-                'cedula_entrenador' => trim($_POST['cedula_entrenador'] ?? ''),
-                'telefono' => trim($_POST['telefono'] ?? ''),
-                'correo' => trim($_POST['correo'] ?? ''),
-                'activo' => isset($_POST['activo']) ? 1 : 0,
+                'cedula_entrenador'    => trim($_POST['cedula_entrenador']    ?? ''),
+                'telefono'             => trim($_POST['telefono']             ?? ''),
+                'correo'               => trim($_POST['correo']               ?? ''),
+                'activo'               => isset($_POST['activo']) ? 1 : 0,
             ]);
         }
         
-        $clubesAsignados = !empty($_POST['clubes']) 
-            ? array_map('intval', (array)$_POST['clubes']) 
+        $clubesAsignados = !empty($_POST['clubes'])
+            ? array_map('intval', (array)$_POST['clubes'])
             : (($id > 0) ? $m->clubesDe($id) : []);
         
         $clubes = (new Club())->todos();
         $paises = Club::getPaises();
-        $this->view('entrenadores/form', compact('entrenador', 'clubes', 'clubesAsignados', 'errores', 'paises'));
+        
+        $scriptsModulo = ['public/js/entrenadores.js'];
+        
+        $this->view('entrenadores/form', compact(
+            'entrenador', 'clubes', 'clubesAsignados', 'errores', 'paises', 'scriptsModulo'
+        ));
     }
     
     public function eliminar(): void {
@@ -199,9 +199,11 @@ class EntrenadoresController extends Controller {
             if ($id <= 0) throw new InvalidArgumentException("ID inválido");
             $m = new Entrenador();
             if (!$m->obtener($id)) throw new Exception("Entrenador no encontrado");
-            if ($m->eliminar($id)) $_SESSION['ok'] = "Entrenador eliminado correctamente";
-            else $_SESSION['error'] = "No se pudo eliminar";
-        } catch (Exception $e) { $_SESSION['error'] = $e->getMessage(); }
+            if ($m->eliminar($id)) $_SESSION['ok']    = "Entrenador eliminado correctamente";
+            else                   $_SESSION['error'] = "No se pudo eliminar";
+        } catch (Exception $e) {
+            $_SESSION['error'] = $e->getMessage();
+        }
         $this->redirect('index.php?c=entrenadores&a=index');
     }
 }

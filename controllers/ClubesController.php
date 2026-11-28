@@ -1,5 +1,21 @@
 <?php
+/**
+ * Controlador de Clubes
+ * 
+ * v2.0 — Validators centralizados. Upload con MIME real (finfo) + bin2hex.
+ *        Logo anterior eliminado al reemplazar. AJAX con $this->json().
+ *        reRenderForm() unificado. Pasa $scriptsModulo → clubes.js.
+ */
 class ClubesController extends Controller {
+    
+    private const UPLOAD_LOGOS_DIR = '/../public/uploads/clubes/';
+    private const MAX_LOGO_SIZE    = 2 * 1024 * 1024; // 2 MB
+    private const ALLOWED_LOGO_MIMES = [
+        'image/jpeg' => 'jpg',
+        'image/png'  => 'png',
+        'image/gif'  => 'gif',
+        'image/webp' => 'webp',
+    ];
     
     public function index(): void {
         try {
@@ -22,7 +38,7 @@ class ClubesController extends Controller {
             $club = $m->obtener($id);
             if (!$club) throw new Exception("Club no encontrado");
             
-            $atletas = $m->atletasDe($id);
+            $atletas      = $m->atletasDe($id);
             $entrenadores = $m->entrenadoresDe($id);
             $this->view('clubes/ver', compact('club', 'atletas', 'entrenadores'));
         } catch (Exception $e) {
@@ -45,10 +61,14 @@ class ClubesController extends Controller {
             }
             
             $entrenadores = (new Entrenador())->todos();
-            $estados = (new Club())->getEstados();
-            $paises = Club::getPaises();
-
-            $this->view('clubes/form', compact('club', 'entrenadores', 'entrenadorActual', 'errores', 'estados', 'paises'));
+            $estados      = (new Club())->getEstados();
+            $paises       = Club::getPaises();
+            
+            $scriptsModulo = ['public/js/clubes.js'];
+            
+            $this->view('clubes/form', compact(
+                'club', 'entrenadores', 'entrenadorActual', 'errores', 'estados', 'paises', 'scriptsModulo'
+            ));
         } catch (Exception $e) {
             $_SESSION['error'] = $e->getMessage();
             $this->redirect('index.php?c=clubes&a=index');
@@ -57,123 +77,148 @@ class ClubesController extends Controller {
     
     public function guardar(): void {
         $this->requireRol(['Administrador', 'Entrenador']);
-        $id = (int)($_POST['id'] ?? 0);
+        $id      = (int)($_POST['id'] ?? 0);
         $errores = [];
         
         try {
-            // ==================== VALIDACIONES BACKEND CON REGEX ====================
-            
-            // --- Nombre ---
+            // ==================== NOMBRE ====================
             $nombre = trim($_POST['nombre_club'] ?? '');
-            $regexNombre = '/^[a-zA-Z0-9áéíóúñÑÁÉÍÓÚ\s\-\.,&]{3,100}$/u';
             if ($nombre === '') {
                 $errores['nombre_club'] = 'El nombre del club es obligatorio';
-            } elseif (!preg_match($regexNombre, $nombre)) {
-                $errores['nombre_club'] = 'Solo letras, números, espacios, guiones, puntos, comas y &';
             } else {
-                $m = new Club();
-                if ($m->existeNombre($nombre, $id > 0 ? $id : null)) {
-                    $errores['nombre_club'] = 'Ya existe un club con ese nombre';
+                try {
+                    $nombre = Validators::textoGenerico($nombre, 'Nombre del club', 3, 100);
+                    $m = new Club();
+                    if ($m->existeNombre($nombre, $id > 0 ? $id : null)) {
+                        $errores['nombre_club'] = 'Ya existe un club con ese nombre';
+                    }
+                } catch (InvalidArgumentException $e) {
+                    $errores['nombre_club'] = $e->getMessage();
                 }
             }
             
-            // --- Ubicación ---
+            // ==================== UBICACIÓN ====================
             $ubicacion = trim($_POST['ubicacion'] ?? '');
-            if ($ubicacion !== '' && !preg_match('/^[a-zA-Z0-9áéíóúñÑÁÉÍÓÚ\s\-\.,#°ºª]+$/u', $ubicacion)) {
-                $errores['ubicacion'] = 'La dirección contiene caracteres no permitidos';
+            if ($ubicacion !== '') {
+                try { $ubicacion = Validators::textoGenerico($ubicacion, 'Ubicación', 1, 255); }
+                catch (InvalidArgumentException $e) { $errores['ubicacion'] = $e->getMessage(); }
             }
-            if (mb_strlen($ubicacion) > 255) $errores['ubicacion'] = 'Máximo 255 caracteres';
             
-            // --- Geografía ---
+            // ==================== GEOGRAFÍA ====================
             $id_parroquia = !empty($_POST['id_parroquia']) ? (int)$_POST['id_parroquia'] : null;
             
-            // --- Teléfono ---
+            // ==================== TELÉFONO ====================
             $telefono = trim($_POST['telefono'] ?? '');
             if ($telefono !== '') {
-                if (!preg_match('/^\+?[\d\s\-\(\)\.]+$/', $telefono)) {
-                    $errores['telefono'] = 'Solo números, +, -, (), espacios y puntos';
-                } else {
-                    $soloDigitos = preg_replace('/\D/', '', $telefono);
-                    if (strlen($soloDigitos) < 7) $errores['telefono'] = 'El teléfono debe tener al menos 7 dígitos';
-                    elseif (strlen($soloDigitos) > 20) $errores['telefono'] = 'El teléfono no puede tener más de 20 dígitos';
-                }
+                try { $telefono = Validators::telefono($telefono, 'Teléfono'); }
+                catch (InvalidArgumentException $e) { $errores['telefono'] = $e->getMessage(); }
             }
             
-            // --- Correo ---
+            // ==================== CORREO ====================
             $correo = trim($_POST['correo'] ?? '');
             if ($correo !== '') {
-                $regexCorreo = '/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/';
-                if (!preg_match($regexCorreo, $correo)) {
-                    $errores['correo'] = 'Correo electrónico inválido';
-                } else {
+                try {
+                    $correo = Validators::email($correo, 'Correo');
                     $m = new Club();
                     if ($m->existeCorreo($correo, $id > 0 ? $id : null)) {
                         $errores['correo'] = 'Ya existe un club con ese correo';
                     }
+                } catch (InvalidArgumentException $e) {
+                    $errores['correo'] = $e->getMessage();
                 }
             }
             
-            // --- Logo ---
+            // ==================== LOGO ====================
             $logoRuta = null;
             if (!empty($_FILES['logo']['name']) && $_FILES['logo']['error'] === UPLOAD_ERR_OK) {
-                $extension = strtolower(pathinfo($_FILES['logo']['name'], PATHINFO_EXTENSION));
-                if (!in_array($extension, ['jpg', 'jpeg', 'png', 'gif', 'webp'])) {
-                    $errores['logo'] = 'Formato no permitido';
-                } elseif ($_FILES['logo']['size'] > 2 * 1024 * 1024) {
-                    $errores['logo'] = 'El logo excede los 2MB';
-                } else {
-                    $nombreArchivo = 'club_' . uniqid() . '.' . $extension;
-                    $directorio = __DIR__ . '/../public/uploads/clubes/';
-                    if (!is_dir($directorio)) mkdir($directorio, 0755, true);
-                    if (move_uploaded_file($_FILES['logo']['tmp_name'], $directorio . $nombreArchivo)) {
-                        $logoRuta = 'public/uploads/clubes/' . $nombreArchivo;
-                    } else {
-                        $errores['logo'] = 'Error al subir el logo.';
-                    }
+                try {
+                    $logoRuta = $this->procesarLogo();
+                } catch (InvalidArgumentException $e) {
+                    $errores['logo'] = $e->getMessage();
+                } catch (Exception $e) {
+                    error_log("[ClubesController][logo] " . $e->getMessage());
+                    $errores['logo'] = "Error al subir el logo";
                 }
             }
             
-            // ==================== RE-RENDERIZAR SI HAY ERRORES ====================
+            // ==================== RE-RENDER SI HAY ERRORES ====================
             if (!empty($errores)) {
-                $_SESSION['error_toast'] = 'Error: ' . implode(' | ', $errores);
-                
-                $m = new Club();
-                $club = ($id > 0) ? $m->obtener($id) : [];
-                $club = array_merge($club ?: [], [
-                    'id_club' => $id, 'nombre_club' => $nombre, 'ubicacion' => $ubicacion,
-                    'id_parroquia' => $id_parroquia, 'telefono' => $telefono, 'correo' => $correo,
-                    'logo' => $logoRuta ?? ($club['logo'] ?? null),
-                ]);
-                $entrenadores = (new Entrenador())->todos();
-                $estados = (new Club())->getEstados();
-                $entrenadorActual = !empty($_POST['id_entrenador']) ? (int)$_POST['id_entrenador'] : null;
-                $paises = Club::getPaises();
-                $this->view('clubes/form', compact('club', 'entrenadores', 'entrenadorActual', 'errores', 'estados', 'paises'));
+                $_SESSION['error_toast'] = 'Error: ' . implode(' | ', array_values($errores));
+                $this->reRenderForm($id, $errores, $logoRuta);
                 return;
             }
             
             // ==================== GUARDAR ====================
             $datos = [
-                'nombre_club' => $nombre, 'ubicacion' => $ubicacion ?: null, 'id_parroquia' => $id_parroquia,
-                'telefono' => $telefono ?: null, 'correo' => $correo ?: null, 'logo' => $logoRuta,
+                'nombre_club'   => $nombre,
+                'ubicacion'     => $ubicacion ?: null,
+                'id_parroquia'  => $id_parroquia,
+                'telefono'      => $telefono ?: null,
+                'correo'        => $correo ?: null,
+                'logo'          => $logoRuta,
                 'id_entrenador' => !empty($_POST['id_entrenador']) ? (int)$_POST['id_entrenador'] : null,
             ];
             
             $m = new Club();
             if ($id > 0) {
                 $m->actualizar($id, $datos);
-                $_SESSION['ok'] = "Club actualizado correctamente";
+                $mensaje = "Club actualizado correctamente";
             } else {
                 $id = $m->crear($datos);
-                $_SESSION['ok'] = "Club creado correctamente";
+                $mensaje = "Club creado correctamente";
             }
             
+            // ==================== ELIMINAR LOGO ANTERIOR ====================
+            if ($logoRuta) {
+                $logoAnterior = $_POST['logo_anterior'] ?? null;
+                if ($logoAnterior && $logoAnterior !== $logoRuta) {
+                    $this->eliminarArchivoFisico($logoAnterior);
+                }
+            }
+            
+            $_SESSION['ok'] = $mensaje;
             $this->redirect('index.php?c=clubes&a=index');
             
+        } catch (InvalidArgumentException $e) {
+            $_SESSION['error_toast'] = $e->getMessage();
+            $this->reRenderForm($id, ['general' => $e->getMessage()]);
         } catch (Exception $e) {
-            $_SESSION['error'] = $e->getMessage();
-            $this->redirect('index.php?c=clubes&a=form' . ($id > 0 ? "&id=$id" : ""));
+            error_log("[ClubesController::guardar] " . $e->getMessage());
+            $_SESSION['error_toast'] = "Error al guardar: " . $e->getMessage();
+            $this->reRenderForm($id, ['general' => "Error al guardar: " . $e->getMessage()]);
         }
+    }
+    
+    private function reRenderForm(int $id, array $errores, ?string $logoRuta = null): void {
+        $m = new Club();
+        $club = ($id > 0) ? $m->obtener($id) : [];
+        
+        if (!empty($_POST)) {
+            $club = array_merge($club ?: [], [
+                'id_club'       => $id,
+                'nombre_club'   => trim($_POST['nombre_club'] ?? ''),
+                'ubicacion'     => trim($_POST['ubicacion']   ?? ''),
+                'id_estado'     => !empty($_POST['id_estado'])    ? (int)$_POST['id_estado']    : null,
+                'id_municipio'  => !empty($_POST['id_municipio']) ? (int)$_POST['id_municipio'] : null,
+                'id_parroquia'  => !empty($_POST['id_parroquia']) ? (int)$_POST['id_parroquia'] : null,
+                'telefono'      => trim($_POST['telefono'] ?? ''),
+                'correo'        => trim($_POST['correo']   ?? ''),
+                'logo'          => $logoRuta ?? ($club['logo'] ?? null),
+            ]);
+        }
+        
+        $entrenadores = (new Entrenador())->todos();
+        $estados      = (new Club())->getEstados();
+        $paises       = Club::getPaises();
+        $entrenadorActual = !empty($_POST['id_entrenador'])
+            ? (int)$_POST['id_entrenador']
+            : ($id > 0 ? $m->obtenerEntrenadorResponsable($id) : null);
+        
+        $scriptsModulo = ['public/js/clubes.js'];
+        
+        $this->view('clubes/form', compact(
+            'club', 'entrenadores', 'entrenadorActual', 'errores', 'estados', 'paises', 'scriptsModulo'
+        ));
     }
     
     public function eliminar(): void {
@@ -182,22 +227,65 @@ class ClubesController extends Controller {
             $id = (int)($_GET['id'] ?? 0);
             (new Club())->eliminar($id);
             $_SESSION['ok'] = "Club eliminado correctamente";
-        } catch (Exception $e) { $_SESSION['error'] = $e->getMessage(); }
+        } catch (Exception $e) {
+            $_SESSION['error'] = $e->getMessage();
+        }
         $this->redirect('index.php?c=clubes&a=index');
     }
-
+    
     // ==================== ENDPOINTS AJAX ====================
     public function municipiosAjax(): void {
-        header('Content-Type: application/json; charset=utf-8');
-        $id_estado = (int)($_GET['id_estado'] ?? 0);
-        echo json_encode((new Club())->getMunicipios($id_estado), JSON_UNESCAPED_UNICODE);
-        exit;
+        $this->requireLogin();
+        try {
+            $id_estado = (int)($_GET['id_estado'] ?? 0);
+            $this->json((new Club())->getMunicipios($id_estado));
+        } catch (Exception $e) {
+            $this->json(['error' => $e->getMessage()], 500);
+        }
     }
-
+    
     public function parroquiasAjax(): void {
-        header('Content-Type: application/json; charset=utf-8');
-        $id_municipio = (int)($_GET['id_municipio'] ?? 0);
-        echo json_encode((new Club())->getParroquias($id_municipio), JSON_UNESCAPED_UNICODE);
-        exit;
+        $this->requireLogin();
+        try {
+            $id_municipio = (int)($_GET['id_municipio'] ?? 0);
+            $this->json((new Club())->getParroquias($id_municipio));
+        } catch (Exception $e) {
+            $this->json(['error' => $e->getMessage()], 500);
+        }
+    }
+    
+    // ==================== UPLOADS ====================
+    private function procesarLogo(): string {
+        $archivo = $_FILES['logo'];
+        
+        if ($archivo['error'] !== UPLOAD_ERR_OK) {
+            throw new InvalidArgumentException("Error de subida del logo (código: {$archivo['error']})");
+        }
+        if ($archivo['size'] > self::MAX_LOGO_SIZE) {
+            throw new InvalidArgumentException("El logo excede 2MB");
+        }
+        
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($archivo['tmp_name']);
+        if (!isset(self::ALLOWED_LOGO_MIMES[$mime])) {
+            throw new InvalidArgumentException("El archivo no es una imagen válida (MIME: $mime)");
+        }
+        $extension = self::ALLOWED_LOGO_MIMES[$mime];
+        
+        $nombreArchivo = 'club_' . bin2hex(random_bytes(10)) . '.' . $extension;
+        $rutaDestino   = __DIR__ . self::UPLOAD_LOGOS_DIR . $nombreArchivo;
+        $directorio    = dirname($rutaDestino);
+        if (!is_dir($directorio)) mkdir($directorio, 0755, true);
+        
+        if (!move_uploaded_file($archivo['tmp_name'], $rutaDestino)) {
+            throw new Exception("Error al mover el logo al destino");
+        }
+        return 'public/uploads/clubes/' . $nombreArchivo;
+    }
+    
+    private function eliminarArchivoFisico(string $rutaRelativa): void {
+        $rutaFisica = __DIR__ . '/../' . ltrim($rutaRelativa, '/');
+        if (file_exists($rutaFisica) && is_file($rutaFisica)) {
+            @unlink($rutaFisica);
+        }
     }
 }

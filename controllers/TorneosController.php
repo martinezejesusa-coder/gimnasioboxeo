@@ -1,7 +1,9 @@
 <?php
 /**
  * Controlador de Torneos
- * @version 4.0 - Toasts, validaciones con Regex, sin redirect loop
+ * 
+ * v5.0 — Validaciones delegadas a Validators (regex centralizadas).
+ *        Encoding UTF-8 limpio. Patrón reRenderForm() conservado.
  */
 class TorneosController extends Controller {
     
@@ -22,7 +24,7 @@ class TorneosController extends Controller {
             $this->requireLogin();
             $id = (int)($_GET['id'] ?? 0);
             if ($id <= 0) throw new InvalidArgumentException("ID de torneo inválido");
-            $model = new Torneo();
+            $model  = new Torneo();
             $torneo = $model->obtener($id);
             if (!$torneo) throw new Exception("Torneo no encontrado");
             $llaves = $model->getLlaves($id);
@@ -38,7 +40,7 @@ class TorneosController extends Controller {
             $this->requireLogin();
             $id = (int)($_GET['id'] ?? 0);
             if ($id <= 0) throw new InvalidArgumentException("ID de torneo inválido");
-            $model = new Torneo();
+            $model  = new Torneo();
             $torneo = $model->obtener($id);
             if (!$torneo) throw new Exception("Torneo no encontrado");
             $llaves = $model->getLlaves($id);
@@ -52,11 +54,11 @@ class TorneosController extends Controller {
     public function form(): void {
         try {
             $this->requireRol(['Administrador', 'Entrenador']);
-            $id = (int)($_GET['id'] ?? 0);
-            $torneo = [];
+            $id      = (int)($_GET['id'] ?? 0);
+            $torneo  = [];
             $errores = [];
-            $stats = ['total' => 0, 'con_resultado' => 0];
-            $model = new Torneo();
+            $stats   = ['total' => 0, 'con_resultado' => 0];
+            $model   = new Torneo();
             
             if ($id > 0) {
                 $torneo = $model->obtener($id);
@@ -73,51 +75,62 @@ class TorneosController extends Controller {
     
     public function guardar(): void {
         $this->requireRol(['Administrador', 'Entrenador']);
-        $id = (int)($_POST['id'] ?? 0);
+        $id      = (int)($_POST['id'] ?? 0);
         $errores = [];
         
         try {
-            // ==================== VALIDACIONES CON REGEX ====================
-            
-            // --- Nombre ---
+            // ==================== NOMBRE ====================
             $nombre = trim($_POST['nombre_torneo'] ?? '');
-            $regexNombre = '/^[a-zA-Z0-9áéíóúñÑÁÉÍÓÚ\s\-\.,&\(\)]{3,100}$/u';
             if ($nombre === '') {
                 $errores['nombre_torneo'] = 'El nombre del torneo es obligatorio';
-            } elseif (!preg_match($regexNombre, $nombre)) {
-                $errores['nombre_torneo'] = 'Entre 3 y 100 caracteres. Solo letras, números y símbolos básicos';
             } else {
-                $m = new Torneo();
-                if ($m->existeNombre($nombre, $id > 0 ? $id : null)) {
-                    $errores['nombre_torneo'] = 'Ya existe un torneo con ese nombre';
+                try {
+                    $nombre = Validators::textoGenerico($nombre, 'Nombre del torneo', 3, 100);
+                    $m = new Torneo();
+                    if ($m->existeNombre($nombre, $id > 0 ? $id : null)) {
+                        $errores['nombre_torneo'] = 'Ya existe un torneo con ese nombre';
+                    }
+                } catch (InvalidArgumentException $e) {
+                    $errores['nombre_torneo'] = $e->getMessage();
                 }
             }
             
-            // --- Fecha inicio ---
+            // ==================== FECHA INICIO ====================
             $fechaInicio = trim($_POST['fecha_inicio'] ?? '');
             if ($fechaInicio === '') {
                 $errores['fecha_inicio'] = 'La fecha de inicio es obligatoria';
-            } elseif (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fechaInicio)) {
-                $errores['fecha_inicio'] = 'Formato de fecha inválido';
-            }
-            
-            // --- Fecha fin (opcional) ---
-            $fechaFin = trim($_POST['fecha_fin'] ?? '');
-            if ($fechaFin !== '') {
-                if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fechaFin)) {
-                    $errores['fecha_fin'] = 'Formato de fecha inválido';
-                } elseif ($fechaInicio !== '' && $fechaFin < $fechaInicio) {
-                    $errores['fecha_fin'] = 'La fecha de fin no puede ser anterior a la fecha de inicio';
+            } else {
+                try {
+                    $fechaInicio = Validators::fecha($fechaInicio, 'Fecha de inicio');
+                } catch (InvalidArgumentException $e) {
+                    $errores['fecha_inicio'] = $e->getMessage();
                 }
             }
             
-            // --- Lugar ---
-            $lugar = trim($_POST['lugar'] ?? '');
-            if ($lugar !== '' && !preg_match('/^[a-zA-Z0-9áéíóúñÑÁÉÍÓÚ\s\-\.,#°ºª]{3,255}$/u', $lugar)) {
-                $errores['lugar'] = 'Solo letras, números, espacios y símbolos básicos';
+            // ==================== FECHA FIN (opcional) ====================
+            $fechaFin = trim($_POST['fecha_fin'] ?? '');
+            if ($fechaFin !== '') {
+                try {
+                    $fechaFin = Validators::fecha($fechaFin, 'Fecha de fin');
+                    if ($fechaInicio !== '' && $fechaFin < $fechaInicio) {
+                        $errores['fecha_fin'] = 'La fecha de fin no puede ser anterior a la fecha de inicio';
+                    }
+                } catch (InvalidArgumentException $e) {
+                    $errores['fecha_fin'] = $e->getMessage();
+                }
             }
             
-            // ==================== RE-RENDERIZAR SI HAY ERRORES ====================
+            // ==================== LUGAR (opcional) ====================
+            $lugar = trim($_POST['lugar'] ?? '');
+            if ($lugar !== '') {
+                try {
+                    $lugar = Validators::textoGenerico($lugar, 'Lugar', 3, 255);
+                } catch (InvalidArgumentException $e) {
+                    $errores['lugar'] = $e->getMessage();
+                }
+            }
+            
+            // ==================== RE-RENDER SI HAY ERRORES ====================
             if (!empty($errores)) {
                 $_SESSION['error_toast'] = 'Error: ' . implode(' | ', array_values($errores));
                 $this->reRenderForm($id, $errores);
@@ -127,9 +140,9 @@ class TorneosController extends Controller {
             // ==================== GUARDAR ====================
             $datos = [
                 'nombre_torneo' => $nombre,
-                'fecha_inicio' => $fechaInicio,
-                'fecha_fin' => $fechaFin ?: null,
-                'lugar' => $lugar ?: null,
+                'fecha_inicio'  => $fechaInicio,
+                'fecha_fin'     => $fechaFin ?: null,
+                'lugar'         => $lugar ?: null,
             ];
             
             $model = new Torneo();
@@ -155,16 +168,16 @@ class TorneosController extends Controller {
     }
     
     private function reRenderForm(int $id, array $errores): void {
-        $model = new Torneo();
+        $model  = new Torneo();
         $torneo = ($id > 0) ? $model->obtener($id) : [];
         
         if (!empty($_POST)) {
             $torneo = array_merge($torneo ?: [], [
-                'id_torneo' => $id,
+                'id_torneo'     => $id,
                 'nombre_torneo' => trim($_POST['nombre_torneo'] ?? ''),
-                'fecha_inicio' => trim($_POST['fecha_inicio'] ?? ''),
-                'fecha_fin' => trim($_POST['fecha_fin'] ?? ''),
-                'lugar' => trim($_POST['lugar'] ?? ''),
+                'fecha_inicio'  => trim($_POST['fecha_inicio']  ?? ''),
+                'fecha_fin'     => trim($_POST['fecha_fin']     ?? ''),
+                'lugar'         => trim($_POST['lugar']         ?? ''),
             ]);
         }
         
