@@ -1,9 +1,9 @@
 <?php
-$torneo = $torneo ?? [];
+$torneo  = $torneo  ?? [];
 $errores = $errores ?? [];
-$stats = $stats ?? ['total' => 0, 'con_resultado' => 0];
-$isEdit = !empty($torneo['id_torneo']);
-$titulo = $isEdit ? 'Editar' : 'Nuevo';
+$stats   = $stats   ?? ['total' => 0, 'con_resultado' => 0];
+$isEdit  = !empty($torneo['id_torneo']);
+$titulo  = $isEdit ? 'Editar' : 'Nuevo';
 ?>
 
 <?= renderErroresGenerales($errores) ?>
@@ -32,7 +32,7 @@ $titulo = $isEdit ? 'Editar' : 'Nuevo';
                             <label for="nombre_torneo" class="form-label required">Nombre del Torneo</label>
                             <input type="text" name="nombre_torneo" id="nombre_torneo" class="<?= fieldClass('nombre_torneo', $errores) ?>" required 
                                    minlength="3" maxlength="100"
-                                   pattern="[a-zA-Z0-9áéíóúñÑÁÉÍÓÚ\s\-\.,&amp;\(\)]+"
+                                   pattern="<?= patternAttr('texto_generico') ?>"
                                    value="<?= old('nombre_torneo', $torneo['nombre_torneo'] ?? '') ?>"
                                    placeholder="Ej: Campeonato Nacional de Boxeo 2025"
                                    data-msg-required="El nombre del torneo es obligatorio"
@@ -70,7 +70,7 @@ $titulo = $isEdit ? 'Editar' : 'Nuevo';
                             <label for="lugar" class="form-label">Lugar / Ubicación</label>
                             <input type="text" name="lugar" id="lugar" class="<?= fieldClass('lugar', $errores) ?>" 
                                    maxlength="255"
-                                   pattern="[a-zA-Z0-9áéíóúñÑÁÉÍÓÚ\s\-\.,#°ºª]+"
+                                   pattern="<?= patternAttr('texto_generico') ?>"
                                    value="<?= old('lugar', $torneo['lugar'] ?? '') ?>"
                                    placeholder="Ej: Gimnasio Olímpico, Caracas"
                                    data-msg-pattern="Solo letras, números y símbolos básicos"
@@ -132,32 +132,26 @@ $titulo = $isEdit ? 'Editar' : 'Nuevo';
 <script>
 // ============================================================
 // VALIDACIÓN CRUZADA: fecha_fin >= fecha_inicio
-// Se usa data-min dinámico para que validaciones.js lo detecte
 // ============================================================
 (function() {
     var fechaInicio = document.getElementById('fechaInicio');
-    var fechaFin = document.getElementById('fechaFin');
+    var fechaFin    = document.getElementById('fechaFin');
     if (!fechaInicio || !fechaFin) return;
 
     function actualizarMinFin() {
         var valorInicio = fechaInicio.value;
-        
         if (!valorInicio) {
             fechaFin.removeAttribute('min');
         } else {
             fechaFin.setAttribute('min', valorInicio);
         }
-
-        // Revalidar si el campo ya tenía valor
         if (fechaFin.value !== '' && typeof window.revalidarCampo === 'function') {
             window.revalidarCampo(fechaFin);
         }
     }
 
     fechaInicio.addEventListener('change', actualizarMinFin);
-    fechaInicio.addEventListener('input', actualizarMinFin);
-    
-    // Ejecutar al cargar (por si estamos editando)
+    fechaInicio.addEventListener('input',  actualizarMinFin);
     actualizarMinFin();
 })();
 

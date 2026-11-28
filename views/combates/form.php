@@ -1,8 +1,9 @@
 <?php
-$combate = $combate ?? [];
-$errores = $errores ?? [];
-$tarjetas = $tarjetas ?? [];
-$isEdit = !empty($combate['id_combate']);
+$combate   = $combate ?? [];
+$errores   = $errores ?? [];
+$tarjetas  = $tarjetas ?? [];
+$esEdicion = ($combate['id_combate'] ?? 0) > 0;
+
 $opcionesJuecesHtml = '';
 foreach ($jueces as $j) {
     $nombre = htmlspecialchars($j['pnombre'] . ' ' . $j['papellido'], ENT_QUOTES, 'UTF-8');
@@ -10,14 +11,26 @@ foreach ($jueces as $j) {
 }
 $dataJs = json_encode([
     'opcionesJueces' => $opcionesJuecesHtml,
-    'totalTarjetas' => count($tarjetas)
+    'totalTarjetas'  => count($tarjetas)
 ]);
-?>
+?> 
 
 <?= renderErroresGenerales($errores) ?>
 
-<h2><?= $isEdit ? '✏️ Editar Combate' : '➕ Registrar Combate' ?></h2>
-<p class="text-muted">Completa la información del combate, incluyendo los detalles de la pelea y las tarjetas de puntuación.</p>
+<?php if (!$esEdicion): ?>
+    <div class="alert alert-info border-0 shadow-sm">
+        <i class="bi bi-info-circle-fill me-2"></i>
+        <strong>Paso 1 de 2:</strong> Registra los datos del combate. Una vez creado,
+        podrás ingresar el <em>resultado</em> y las <em>tarjetas de puntuación</em> desde el botón <strong>Editar</strong>.
+    </div>
+<?php endif; ?>
+
+<h2><?= $esEdicion ? '✏️ Editar Combate' : '➕ Registrar Combate' ?></h2>
+<p class="text-muted">
+    <?= $esEdicion
+        ? 'Actualiza la información del combate, incluyendo el resultado y las tarjetas de puntuación.'
+        : 'Completa la información básica para registrar el combate.' ?>
+</p>
 
 <div class="card">
     <div class="card-body">
@@ -31,7 +44,7 @@ $dataJs = json_encode([
                 </div>
                 <div class="card-body">
                     <div class="row g-3">
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <label for="id_torneo" class="form-label">🏟️ Torneo</label>
                             <?php $torneoSel = old('id_torneo', $combate['id_torneo'] ?? ''); ?>
                             <select name="id_torneo" id="id_torneo" class="<?= fieldClassSelect('id_torneo', $errores) ?>">
@@ -54,6 +67,20 @@ $dataJs = json_encode([
                             <input type="number" min="1" name="ronda" id="ronda" class="<?= fieldClass('ronda', $errores) ?>" required 
                                    value="<?= old('ronda', $combate['ronda'] ?? 1) ?>"
                                    data-msg-required="La ronda es obligatoria">
+                        </div>
+                        <div class="col-md-2">
+                            <label for="posicion_llave" class="form-label">📊 Posición</label>
+                            <input type="number" name="posicion_llave" id="posicion_llave" class="<?= fieldClass('posicion_llave', $errores) ?>" 
+                                   min="0" placeholder="Opcional" value="<?= old('posicion_llave', $combate['posicion_llave'] ?? '') ?>">
+                        </div>
+                        <div class="col-md-3">
+                            <label for="rounds_pautados" class="form-label">⏱️ Asaltos pactados</label>
+                            <?php $roundsSel = old('rounds_pautados', $combate['rounds_pautados'] ?? 3); ?>
+                            <select name="rounds_pautados" id="rounds_pautados" class="<?= fieldClassSelect('rounds_pautados', $errores) ?>">
+                                <?php foreach([3, 6, 8, 10, 12] as $r): ?>
+                                    <option value="<?= $r ?>" <?= ($roundsSel == $r) ? 'selected' : '' ?>><?= $r ?></option>
+                                <?php endforeach; ?>
+                            </select>
                         </div>
                     </div>
                 </div>
@@ -113,76 +140,64 @@ $dataJs = json_encode([
                 </div>
             </div>
 
-            <!-- SECCIÓN 3: DETALLES -->
-            <div class="card mb-4">
-                <div class="card-header bg-light">
-                    <h6 class="mb-0"><i class="bi bi-clipboard-data"></i> Detalles de la Pelea</h6>
-                </div>
-                <div class="card-body">
-                    <div class="row g-3">
-                        <div class="col-md-3">
-                            <label for="rounds_pautados" class="form-label">⏱️ Asaltos pactados</label>
-                            <?php $roundsSel = old('rounds_pautados', $combate['rounds_pautados'] ?? 3); ?>
-                            <select name="rounds_pautados" id="rounds_pautados" class="<?= fieldClassSelect('rounds_pautados', $errores) ?>">
-                                <?php foreach([3, 6, 8, 10, 12] as $r): ?>
-                                    <option value="<?= $r ?>" <?= ($roundsSel == $r) ? 'selected' : '' ?>><?= $r ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <div class="col-md-3">
-                            <label for="roundFinalInput" class="form-label">🏁 Asalto de finalización</label>
-                            <input type="number" name="round_finalizacion" class="<?= fieldClass('round_finalizacion', $errores) ?>" 
-                                   min="1" placeholder="Opcional" id="roundFinalInput"
-                                   value="<?= old('round_finalizacion', $combate['round_finalizacion'] ?? '') ?>">
-                        </div>
-                        <div class="col-md-6">
-                            <label for="decisionSelect" class="form-label">🏆 Decisión de victoria</label>
-                            <?php $decSel = old('decision_victoria', $combate['decision_victoria'] ?? ''); ?>
-                            <select name="decision_victoria" id="decisionSelect" class="<?= fieldClassSelect('decision_victoria', $errores) ?>">
-                                <option value="">-- Seleccionar --</option>
-                                <optgroup label="━━━ Decisiones por Puntuación ━━━">
-                                    <option value="UD" <?= ($decSel == 'UD') ? 'selected' : '' ?>>UD - Decisión Unánime</option>
-                                    <option value="SD" <?= ($decSel == 'SD') ? 'selected' : '' ?>>SD - Decisión Dividida</option>
-                                    <option value="MD" <?= ($decSel == 'MD') ? 'selected' : '' ?>>MD - Decisión Mayoritaria</option>
-                                    <option value="UED" <?= ($decSel == 'UED') ? 'selected' : '' ?>>Empate Unánime</option>
-                                    <option value="SED" <?= ($decSel == 'SED') ? 'selected' : '' ?>>Empate Dividido</option>
-                                    <option value="MED" <?= ($decSel == 'MED') ? 'selected' : '' ?>>Empate Mayoritario</option>
-                                </optgroup>
-                                <optgroup label="━━━ Vía Rápida ━━━">
-                                    <option value="KO" <?= ($decSel == 'KO') ? 'selected' : '' ?>>KO - Nocaut</option>
-                                    <option value="TKO" <?= ($decSel == 'TKO') ? 'selected' : '' ?>>TKO - Nocaut Técnico</option>
-                                    <option value="RTD" <?= ($decSel == 'RTD') ? 'selected' : '' ?>>RTD - Retiro en Esquina</option>
-                                </optgroup>
-                                <optgroup label="━━━ Técnicas ━━━">
-                                    <option value="TD" <?= ($decSel == 'TD') ? 'selected' : '' ?>>TD - Decisión Técnica</option>
-                                    <option value="TED" <?= ($decSel == 'TED') ? 'selected' : '' ?>>Empate Técnico</option>
-                                </optgroup>
-                                <optgroup label="━━━ Especiales ━━━">
-                                    <option value="DQ" <?= ($decSel == 'DQ') ? 'selected' : '' ?>>DQ - Descalificación</option>
-                                    <option value="NC" <?= ($decSel == 'NC') ? 'selected' : '' ?>>NC - Sin Decisión</option>
-                                </optgroup>
-                            </select>
-                        </div>
-                        <div class="col-md-4">
-                            <label for="posicion_llave" class="form-label">📊 Posición en llave</label>
-                            <input type="number" name="posicion_llave" id="posicion_llave" class="<?= fieldClass('posicion_llave', $errores) ?>" 
-                                   min="0" placeholder="Opcional" value="<?= old('posicion_llave', $combate['posicion_llave'] ?? '') ?>">
-                        </div>
-                        <div class="col-md-4">
-                            <label for="resultadoSelect" class="form-label required">🎯 Resultado</label>
-                            <?php $resSel = old('resultado', $combate['resultado'] ?? 'Pendiente'); ?>
-                            <select name="resultado" id="resultadoSelect" class="<?= fieldClassSelect('resultado', $errores) ?>" required>
-                                <option value="Pendiente" <?= ($resSel == 'Pendiente') ? 'selected' : '' ?>>⏳ Pendiente</option>
-                                <option value="Local" <?= ($resSel == 'Local') ? 'selected' : '' ?>>🥊 Gana Local</option>
-                                <option value="Visitante" <?= ($resSel == 'Visitante') ? 'selected' : '' ?>>✈️ Gana Visitante</option>
-                                <option value="Empate" <?= ($resSel == 'Empate') ? 'selected' : '' ?>>🤝 Empate</option>
-                            </select>
+            <?php if ($esEdicion): ?>
+                <!-- SECCIÓN 3: RESULTADO DEL COMBATE (solo edición) -->
+                <div class="card mb-4 border-success">
+                    <div class="card-header bg-success text-white">
+                        <h6 class="mb-0"><i class="bi bi-trophy"></i> Resultado del Combate</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label for="resultadoSelect" class="form-label required">🎯 Resultado</label>
+                                <?php $resSel = old('resultado', $combate['resultado'] ?? 'Pendiente'); ?>
+                                <select name="resultado" id="resultadoSelect" class="<?= fieldClassSelect('resultado', $errores) ?>" required>
+                                    <option value="Pendiente" <?= ($resSel == 'Pendiente') ? 'selected' : '' ?>>⏳ Pendiente</option>
+                                    <option value="Local"     <?= ($resSel == 'Local')     ? 'selected' : '' ?>>🥊 Gana Local</option>
+                                    <option value="Visitante" <?= ($resSel == 'Visitante') ? 'selected' : '' ?>>✈️ Gana Visitante</option>
+                                    <option value="Empate"    <?= ($resSel == 'Empate')    ? 'selected' : '' ?>>🤝 Empate</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="decisionSelect" class="form-label">🏆 Decisión de victoria</label>
+                                <?php $decSel = old('decision_victoria', $combate['decision_victoria'] ?? ''); ?>
+                                <select name="decision_victoria" id="decisionSelect" class="<?= fieldClassSelect('decision_victoria', $errores) ?>">
+                                    <option value="">-- Seleccionar --</option>
+                                    <optgroup label="━━━ Decisiones por Puntuación ━━━">
+                                        <option value="UD"  <?= ($decSel == 'UD')  ? 'selected' : '' ?>>UD - Decisión Unánime</option>
+                                        <option value="SD"  <?= ($decSel == 'SD')  ? 'selected' : '' ?>>SD - Decisión Dividida</option>
+                                        <option value="MD"  <?= ($decSel == 'MD')  ? 'selected' : '' ?>>MD - Decisión Mayoritaria</option>
+                                        <option value="UED" <?= ($decSel == 'UED') ? 'selected' : '' ?>>Empate Unánime</option>
+                                        <option value="SED" <?= ($decSel == 'SED') ? 'selected' : '' ?>>Empate Dividido</option>
+                                        <option value="MED" <?= ($decSel == 'MED') ? 'selected' : '' ?>>Empate Mayoritario</option>
+                                    </optgroup>
+                                    <optgroup label="━━━ Vía Rápida ━━━">
+                                        <option value="KO"  <?= ($decSel == 'KO')  ? 'selected' : '' ?>>KO - Nocaut</option>
+                                        <option value="TKO" <?= ($decSel == 'TKO') ? 'selected' : '' ?>>TKO - Nocaut Técnico</option>
+                                        <option value="RTD" <?= ($decSel == 'RTD') ? 'selected' : '' ?>>RTD - Retiro en Esquina</option>
+                                    </optgroup>
+                                    <optgroup label="━━━ Técnicas ━━━">
+                                        <option value="TD"  <?= ($decSel == 'TD')  ? 'selected' : '' ?>>TD - Decisión Técnica</option>
+                                        <option value="TED" <?= ($decSel == 'TED') ? 'selected' : '' ?>>Empate Técnico</option>
+                                    </optgroup>
+                                    <optgroup label="━━━ Especiales ━━━">
+                                        <option value="DQ" <?= ($decSel == 'DQ') ? 'selected' : '' ?>>DQ - Descalificación</option>
+                                        <option value="NC" <?= ($decSel == 'NC') ? 'selected' : '' ?>>NC - Sin Decisión</option>
+                                    </optgroup>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="roundFinalInput" class="form-label">🏁 Asalto de finalización</label>
+                                <input type="number" name="round_finalizacion" class="<?= fieldClass('round_finalizacion', $errores) ?>" 
+                                       min="1" placeholder="Opcional" id="roundFinalInput"
+                                       value="<?= old('round_finalizacion', $combate['round_finalizacion'] ?? '') ?>">
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
+            <?php endif; ?>
 
-            <!-- SECCIÓN 4: LLAVES -->
+            <!-- SECCIÓN 4: LLAVES (informativa, siempre visible) -->
             <div class="card mb-4 border-primary">
                 <div class="card-header bg-primary text-white">
                     <h6 class="mb-0"><i class="bi bi-diagram-3"></i> Estructura de la Llave del Torneo</h6>
@@ -206,50 +221,54 @@ $dataJs = json_encode([
                 </div>
             </div>
 
-            <!-- SECCIÓN 5: TARJETAS -->
-            <div class="card mb-4 border-success" id="seccionTarjetas">
-                <div class="card-header bg-success text-white">
-                    <h6 class="mb-0"><i class="bi bi-clipboard-data"></i> Tarjetas de Puntuación</h6>
-                </div>
-                <div class="card-body">
-                    <p class="text-muted small">Registra los puntajes de cada juez por asalto. Los puntajes van de 6 a 10.</p>
-                    <?php if (!empty($errores['tarjetas'])): ?>
-                        <div id="avisoTarjetasPendiente" class="alert alert-danger py-2"><i class="bi bi-exclamation-triangle"></i> <?= htmlspecialchars($errores['tarjetas']) ?></div>
-                    <?php endif; ?>
-                    <div id="tarjetas-container">
-                        <?php if (!empty($tarjetas)): ?>
-                            <?php foreach($tarjetas as $idx => $t): ?>
-                                <div class="row g-2 mb-2 tarjeta-row" data-index="<?= $idx ?>">
-                                    <div class="col-md-2">
-                                        <label class="form-label small">👨‍⚖️ Juez</label>
-                                        <select name="tarjetas[<?= $idx ?>][id_juez]" class="form-select form-select-sm">
-                                            <option value="">-- Seleccionar --</option>
-                                            <?php foreach($jueces as $j): ?>
-                                                <option value="<?= $j['id_juez'] ?>" <?= ($t['id_juez'] == $j['id_juez']) ? 'selected' : '' ?>>
-                                                    <?= htmlspecialchars($j['pnombre'] . ' ' . $j['papellido']) ?>
-                                                </option>
-                                            <?php endforeach; ?>
-                                        </select>
-                                    </div>
-                                    <div class="col-md-2"><label class="form-label small">🔢 Round</label><input type="number" name="tarjetas[<?= $idx ?>][numero_round]" class="form-control form-control-sm" min="1" value="<?= $t['numero_round'] ?>"></div>
-                                    <div class="col-md-2"><label class="form-label small text-success">🥊 Local</label><input type="number" name="tarjetas[<?= $idx ?>][puntos_local]" class="form-control form-control-sm" min="6" max="10" value="<?= $t['puntos_local'] ?>"></div>
-                                    <div class="col-md-2"><label class="form-label small text-danger">✈️ Visitante</label><input type="number" name="tarjetas[<?= $idx ?>][puntos_visitante]" class="form-control form-control-sm" min="6" max="10" value="<?= $t['puntos_visitante'] ?>"></div>
-                                    <div class="col-md-3 d-flex align-items-end"><button type="button" class="btn btn-sm btn-outline-danger" onclick="this.closest('.tarjeta-row').remove()"><i class="bi bi-trash"></i> Eliminar</button></div>
-                                </div>
-                            <?php endforeach; ?>
-                        <?php else: ?>
-                            <div class="alert alert-info text-center py-3"><i class="bi bi-info-circle"></i> No hay tarjetas registradas.</div>
-                        <?php endif; ?>
+            <?php if ($esEdicion): ?>
+                <!-- SECCIÓN 5: TARJETAS (solo edición) -->
+                <div class="card mb-4 border-success" id="seccionTarjetas">
+                    <div class="card-header bg-success text-white">
+                        <h6 class="mb-0"><i class="bi bi-clipboard-data"></i> Tarjetas de Puntuación</h6>
                     </div>
-                    <button type="button" class="btn btn-sm btn-outline-success mt-2" id="agregarTarjeta"><i class="bi bi-plus-circle"></i> Agregar tarjeta</button>
+                    <div class="card-body">
+                        <p class="text-muted small">Registra los puntajes de cada juez por asalto. Los puntajes van de 6 a 10.</p>
+                        <?php if (!empty($errores['tarjetas'])): ?>
+                            <div id="avisoTarjetasPendiente" class="alert alert-danger py-2"><i class="bi bi-exclamation-triangle"></i> <?= htmlspecialchars($errores['tarjetas']) ?></div>
+                        <?php endif; ?>
+                        <div id="tarjetas-container">
+                            <?php if (!empty($tarjetas)): ?>
+                                <?php foreach($tarjetas as $idx => $t): ?>
+                                    <div class="row g-2 mb-2 tarjeta-row" data-index="<?= $idx ?>">
+                                        <div class="col-md-2">
+                                            <label class="form-label small">👨‍⚖️ Juez</label>
+                                            <select name="tarjetas[<?= $idx ?>][id_juez]" class="form-select form-select-sm">
+                                                <option value="">-- Seleccionar --</option>
+                                                <?php foreach($jueces as $j): ?>
+                                                    <option value="<?= $j['id_juez'] ?>" <?= ($t['id_juez'] == $j['id_juez']) ? 'selected' : '' ?>>
+                                                        <?= htmlspecialchars($j['pnombre'] . ' ' . $j['papellido']) ?>
+                                                    </option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-2"><label class="form-label small">🔢 Round</label><input type="number" name="tarjetas[<?= $idx ?>][numero_round]" class="form-control form-control-sm" min="1" value="<?= $t['numero_round'] ?>"></div>
+                                        <div class="col-md-2"><label class="form-label small text-success">🥊 Local</label><input type="number" name="tarjetas[<?= $idx ?>][puntos_local]" class="form-control form-control-sm" min="6" max="10" value="<?= $t['puntos_local'] ?>"></div>
+                                        <div class="col-md-2"><label class="form-label small text-danger">✈️ Visitante</label><input type="number" name="tarjetas[<?= $idx ?>][puntos_visitante]" class="form-control form-control-sm" min="6" max="10" value="<?= $t['puntos_visitante'] ?>"></div>
+                                        <div class="col-md-3 d-flex align-items-end"><button type="button" class="btn btn-sm btn-outline-danger btn-remove-tarjeta"><i class="bi bi-trash"></i> Eliminar</button></div>
+                                    </div>
+                                <?php endforeach; ?>
+                            <?php else: ?>
+                                <div class="alert alert-info text-center py-3"><i class="bi bi-info-circle"></i> No hay tarjetas registradas.</div>
+                            <?php endif; ?>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-success mt-2" id="agregarTarjeta"><i class="bi bi-plus-circle"></i> Agregar tarjeta</button>
+                    </div>
                 </div>
-            </div>
+            <?php endif; ?>
 
             <!-- BOTONES -->
             <div class="d-flex gap-2 justify-content-end">
                 <button type="reset" class="btn btn-outline-secondary"><i class="bi bi-arrow-counterclockwise"></i> Limpiar</button>
                 <a href="?c=combates&a=index" class="btn btn-secondary"><i class="bi bi-x-circle"></i> Cancelar</a>
-                <button type="submit" class="btn btn-primary" disabled><i class="bi bi-save"></i> Guardar Combate</button>
+                <button type="submit" class="btn btn-primary" disabled>
+                    <i class="bi bi-save"></i> <?= $esEdicion ? 'Guardar Cambios' : 'Registrar Combate' ?>
+                </button>
             </div>
         </form>
     </div>

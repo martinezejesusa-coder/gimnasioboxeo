@@ -28,7 +28,8 @@
                     <?php 
                     $pos = 1;
                     foreach($categorias as $c): 
-                        $cantAtletas = $atletasPorCategoria[$c['id_categoria']] ?? 0;
+                        // v3.0: usar total_atletas que viene de todosConConteo()
+                        $cantAtletas = (int)($c['total_atletas'] ?? 0);
                     ?>
                     <tr>
                         <td><?= $pos++ ?></td>

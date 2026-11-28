@@ -5,6 +5,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Sistema Gimnasio de Boxeo Omar Catari</title>
+    <script>
+    window.BASE_URL = '<?= BASE_URL ?>';
+    window.ROL_USUARIO = '<?= $_SESSION['usuario']['rol'] ?? 'Consulta' ?>';
+</script>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">

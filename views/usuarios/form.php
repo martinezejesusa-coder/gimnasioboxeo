@@ -1,8 +1,9 @@
 <?php
-$usuario = $usuario ?? [];
-$errores = $errores ?? [];
-$isEdit = !empty($usuario['id_usuario']);
-$titulo = $isEdit ? 'Editar' : 'Nuevo';
+$usuario  = $usuario  ?? [];
+$errores  = $errores  ?? [];
+$stats    = $stats    ?? ['es_ultimo_admin' => false];
+$isEdit   = !empty($usuario['id_usuario']);
+$titulo   = $isEdit ? 'Editar' : 'Nuevo';
 $idActual = (int)($_SESSION['usuario']['id_usuario'] ?? 0);
 $esMiUsuario = $isEdit && ((int)$usuario['id_usuario'] === $idActual);
 ?>
@@ -18,7 +19,8 @@ $esMiUsuario = $isEdit && ((int)$usuario['id_usuario'] === $idActual);
 
 <div class="card">
     <div class="card-body">
-        <form method="POST" action="?c=usuarios&a=guardar" data-validate novalidate id="usuarioForm">
+        <form method="POST" action="?c=usuarios&a=guardar" data-validate novalidate id="usuarioForm"
+              data-is-edit="<?= $isEdit ? '1' : '0' ?>">
             <input type="hidden" name="id" value="<?= old('id', $usuario['id_usuario'] ?? '') ?>">
             
             <div class="row g-3">
@@ -27,7 +29,7 @@ $esMiUsuario = $isEdit && ((int)$usuario['id_usuario'] === $idActual);
                     <label for="username" class="form-label required">Nombre de usuario</label>
                     <input type="text" name="username" id="username" class="<?= fieldClass('username', $errores) ?>" required 
                            minlength="3" maxlength="50"
-                           pattern="[a-zA-Z0-9_]+"
+                           pattern="<?= patternAttr('username') ?>"
                            value="<?= old('username', $usuario['username'] ?? '') ?>"
                            placeholder="Ej: admin"
                            autocomplete="off"
@@ -57,7 +59,7 @@ $esMiUsuario = $isEdit && ((int)$usuario['id_usuario'] === $idActual);
                                data-msg-pattern="Mínimo 8 caracteres, 1 mayúscula, 1 minúscula y 1 número"
                                data-msg-valid="Contraseña válida"
                                data-hint="<?= $isEdit ? 'Dejar vacío para no cambiarla' : 'Mínimo 8 caracteres, 1 mayúscula, 1 minúscula y 1 número' ?>">
-                        <button type="button" class="btn btn-outline-secondary" id="togglePass" tabindex="-1">
+                        <button type="button" class="btn btn-outline-secondary" id="togglePass" tabindex="-1" aria-label="Mostrar/ocultar contraseña">
                             <i class="bi bi-eye" id="eyeIcon"></i>
                         </button>
                     </div>
@@ -94,7 +96,7 @@ $esMiUsuario = $isEdit && ((int)$usuario['id_usuario'] === $idActual);
                                data-msg-same-value-as="Las contraseñas no coinciden"
                                data-msg-valid="Las contraseñas coinciden"
                                data-hint="Escribe la misma contraseña para confirmar">
-                        <button type="button" class="btn btn-outline-secondary" id="togglePassConfirm" tabindex="-1">
+                        <button type="button" class="btn btn-outline-secondary" id="togglePassConfirm" tabindex="-1" aria-label="Mostrar/ocultar confirmación">
                             <i class="bi bi-eye" id="eyeIconConfirm"></i>
                         </button>
                     </div>
@@ -110,29 +112,37 @@ $esMiUsuario = $isEdit && ((int)$usuario['id_usuario'] === $idActual);
                             data-hint="Administrador: acceso total | Entrenador: gestión deportiva | Consulta: solo lectura">
                         <?php $rolSel = old('rol', $usuario['rol'] ?? 'Consulta'); ?>
                         <option value="Administrador" <?= ($rolSel === 'Administrador') ? 'selected' : '' ?>>👑 Administrador</option>
-                        <option value="Entrenador" <?= ($rolSel === 'Entrenador') ? 'selected' : '' ?>>🥊 Entrenador</option>
-                        <option value="Consulta" <?= ($rolSel === 'Consulta') ? 'selected' : '' ?>>👁️ Consulta</option>
+                        <option value="Entrenador"    <?= ($rolSel === 'Entrenador')    ? 'selected' : '' ?>>🥊 Entrenador</option>
+                        <option value="Consulta"      <?= ($rolSel === 'Consulta')      ? 'selected' : '' ?>>👁️ Consulta</option>
                     </select>
                     <div class="invalid-feedback d-block"><?= errorMsg('rol', $errores) ?></div>
                 </div>
                 
                 <!-- Activo -->
                 <div class="col-md-6 d-flex align-items-end">
-                    <div class="form-check form-switch">
-                        <input type="checkbox" name="activo" class="form-check-input" id="activoCheck" 
-                               <?= (empty($usuario) || !empty($usuario['activo'])) ? 'checked' : '' ?>>
-                        <label for="activoCheck" class="form-check-label">
-                            <i class="bi bi-check-circle-fill text-success"></i> Usuario activo
-                        </label>
-                        <small class="text-muted d-block">Los usuarios inactivos no pueden iniciar sesión</small>
+                    <div class="w-100">
+                        <div class="form-check form-switch">
+                            <input type="checkbox" name="activo" class="form-check-input" id="activoCheck" 
+                                   <?= (empty($usuario) || !empty($usuario['activo'])) ? 'checked' : '' ?>>
+                            <label for="activoCheck" class="form-check-label">
+                                <i class="bi bi-check-circle-fill text-success"></i> Usuario activo
+                            </label>
+                            <small class="text-muted d-block">Los usuarios inactivos no pueden iniciar sesión</small>
+                        </div>
+                        <?php if (!empty($errores['activo'])): ?>
+                            <div class="invalid-feedback d-block"><?= htmlspecialchars($errores['activo']) ?></div>
+                        <?php endif; ?>
                     </div>
-                    <?php if (!empty($errores['activo'])): ?>
-                        <div class="invalid-feedback d-block"><?= htmlspecialchars($errores['activo']) ?></div>
-                    <?php endif; ?>
                 </div>
             </div>
             
-            <?php if ($esMiUsuario): ?>
+            <?php if ($isEdit && !empty($stats['es_ultimo_admin'])): ?>
+                <div class="alert alert-danger mt-3 mb-0">
+                    <i class="bi bi-shield-exclamation"></i>
+                    <strong>Eres el último Administrador activo.</strong>
+                    No puedes desactivar este usuario ni cambiar su rol hasta que exista otro Administrador activo.
+                </div>
+            <?php elseif ($esMiUsuario): ?>
                 <div class="alert alert-warning mt-3 mb-0">
                     <i class="bi bi-exclamation-triangle"></i>
                     <strong>Estás editando tu propio usuario.</strong>
@@ -147,7 +157,7 @@ $esMiUsuario = $isEdit && ((int)$usuario['id_usuario'] === $idActual);
                         <div class="col-md-6">
                             <small class="text-muted">
                                 <i class="bi bi-info-circle"></i>
-                                <strong>ID:</strong> <?= $usuario['id_usuario'] ?>
+                                <strong>ID:</strong> <?= (int)$usuario['id_usuario'] ?>
                             </small>
                         </div>
                         <div class="col-md-6 text-end">
@@ -174,133 +184,9 @@ $esMiUsuario = $isEdit && ((int)$usuario['id_usuario'] === $idActual);
     </div>
 </div>
 
+<?php /* Solo toast PHP (patrón del sistema) */ ?>
 <script>
-// ============================================================
-// TOGGLE VER/OCULTAR CONTRASEÑA
-// ============================================================
-function setupToggle(btnId, inputId, iconId) {
-    var btn = document.getElementById(btnId);
-    var input = document.getElementById(inputId);
-    var icon = document.getElementById(iconId);
-    if (!btn || !input || !icon) return;
-    btn.addEventListener('click', function() {
-        if (input.type === 'password') {
-            input.type = 'text';
-            icon.className = 'bi bi-eye-slash';
-        } else {
-            input.type = 'password';
-            icon.className = 'bi bi-eye';
-        }
-    });
-}
-setupToggle('togglePass', 'passwordInput', 'eyeIcon');
-setupToggle('togglePassConfirm', 'passwordConfirmInput', 'eyeIconConfirm');
-
-// ============================================================
-// MEDIDOR DE FORTALEZA
-// ============================================================
-var passwordInput = document.getElementById('passwordInput');
-var strengthContainer = document.getElementById('strengthContainer');
-var strengthBar = document.getElementById('strengthBar');
-var strengthText = document.getElementById('strengthText');
-var reqList = document.getElementById('reqList');
-
-function evaluarFortaleza(pass) {
-    var checks = {
-        len: pass.length >= 8,
-        upper: /[A-Z]/.test(pass),
-        lower: /[a-z]/.test(pass),
-        num: /[0-9]/.test(pass),
-        special: /[^A-Za-z0-9]/.test(pass),
-        long: pass.length >= 12
-    };
-    var score = 0;
-    if (checks.len) score++;
-    if (checks.upper) score++;
-    if (checks.lower) score++;
-    if (checks.num) score++;
-    if (checks.special) score++;
-    if (checks.long) score++;
-    return { score: score, checks: checks };
-}
-
-if (passwordInput) {
-    passwordInput.addEventListener('input', function() {
-        var val = this.value;
-        
-        if (val.length === 0) {
-            if (strengthContainer) strengthContainer.style.display = 'none';
-            if (reqList) reqList.style.display = 'none';
-            // En edición, si vacían el password, quitar required del confirm
-            if (<?= $isEdit ? 'true' : 'false' ?> && passwordConfirmInput) {
-                passwordConfirmInput.removeAttribute('required');
-                passwordConfirmInput.value = '';
-                passwordConfirmInput.classList.remove('is-valid', 'is-invalid');
-                if (typeof window.revalidarCampo === 'function') window.revalidarCampo(passwordConfirmInput);
-            }
-            return;
-        }
-        
-        if (strengthContainer) strengthContainer.style.display = 'block';
-        if (reqList) reqList.style.display = 'block';
-        
-        // En edición, si escriben password, hacer required el confirm
-        if (<?= $isEdit ? 'true' : 'false' ?> && passwordConfirmInput) {
-            passwordConfirmInput.setAttribute('required', 'required');
-        }
-        
-        var r = evaluarFortaleza(val);
-        
-        ['len', 'upper', 'lower', 'num'].forEach(function(req) {
-            var li = reqList.querySelector('[data-req="' + req + '"]');
-            if (!li) return;
-            if (r.checks[req]) {
-                li.className = 'small text-success';
-                li.innerHTML = '<i class="bi bi-check-circle-fill"></i> ' + li.textContent.trim().replace(/^.\s*/, '');
-            } else {
-                li.className = 'small text-muted';
-                li.innerHTML = '<i class="bi bi-circle"></i> ' + li.textContent.trim().replace(/^.\s*/, '');
-            }
-        });
-        
-        var pct, cls, txt;
-        if (r.score <= 2)      { pct = 25;  cls = 'bg-danger';  txt = '🔴 Débil'; }
-        else if (r.score === 3){ pct = 50;  cls = 'bg-warning'; txt = '🟡 Aceptable'; }
-        else if (r.score === 4){ pct = 75;  cls = 'bg-info';    txt = '🔵 Buena'; }
-        else if (r.score === 5){ pct = 90;  cls = 'bg-success'; txt = '🟢 Fuerte'; }
-        else                   { pct = 100; cls = 'bg-success'; txt = '💪 Excelente'; }
-        
-        strengthBar.style.width = pct + '%';
-        strengthBar.className = 'progress-bar ' + cls;
-        strengthText.textContent = txt;
-        strengthText.className = 'd-block mt-1 ' + (r.score <= 2 ? 'text-danger' : r.score <= 3 ? 'text-warning' : 'text-success');
-    });
-}
-
-// ============================================================
-// VALIDAR COINCIDENCIA DE CONTRASEÑAS
-// (ahora usa data-same-value-as, pero forzamos revalidación)
-// ============================================================
-var passwordConfirmInput = document.getElementById('passwordConfirmInput');
-
-if (passwordConfirmInput && passwordInput) {
-    passwordConfirmInput.addEventListener('input', function() {
-        if (typeof window.revalidarCampo === 'function') {
-            window.revalidarCampo(passwordConfirmInput);
-        }
-    });
-    
-    passwordInput.addEventListener('input', function() {
-        if (passwordConfirmInput.value !== '' && typeof window.revalidarCampo === 'function') {
-            window.revalidarCampo(passwordConfirmInput);
-        }
-    });
-}
-
-// ============================================================
-// TOAST DE PHP
-// ============================================================
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
     <?php if (isset($_SESSION['error_toast'])): ?>
         if (typeof mostrarNotificacion === 'function') {
             mostrarNotificacion("<?= addslashes($_SESSION['error_toast']) ?>", 'danger', 'Error de Validación');

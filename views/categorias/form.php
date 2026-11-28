@@ -1,7 +1,9 @@
 <?php
-$isEdit  = !empty($categoria['id_categoria']);
-$titulo  = $isEdit ? 'Editar' : 'Nueva';
-$errores = $errores ?? [];
+$categoria = $categoria ?? [];
+$errores   = $errores   ?? [];
+$stats     = $stats     ?? ['atletas' => 0];
+$isEdit    = !empty($categoria['id_categoria']);
+$titulo    = $isEdit ? 'Editar' : 'Nueva';
 ?>
 
 <?= renderErroresGenerales($errores) ?>
@@ -15,7 +17,7 @@ $errores = $errores ?? [];
 
 <div class="card shadow-sm">
     <div class="card-body">
-        <form method="POST" action="?c=categorias&a=guardar" data-validate novalidate>
+        <form method="POST" action="?c=categorias&a=guardar" id="formCategoria" data-validate novalidate>
             <input type="hidden" name="id" value="<?= old('id', $categoria['id_categoria'] ?? '') ?>">
 
             <div class="row g-3">
@@ -30,12 +32,12 @@ $errores = $errores ?? [];
                            required
                            minlength="2"
                            maxlength="50"
-                           pattern="[a-zA-Z0-9áéíóúñÑÁÉÍÓÚ \-\.]+"
+                           pattern="<?= patternAttr('texto_generico') ?>"
                            value="<?= old('nombre_categoria', $categoria['nombre_categoria'] ?? '') ?>"
                            placeholder="Ej: Semillita, Junior, Adulto, Pesado..."
                            data-msg-required="El nombre de la categoría es obligatorio"
                            data-msg-minlength="Debe tener al menos 2 caracteres"
-                           data-msg-pattern="Solo letras, números, espacios, guiones y puntos"
+                           data-msg-pattern="Solo letras, números, espacios y símbolos básicos"
                            data-msg-valid="Nombre válido"
                            data-hint="Entre 2 y 50 caracteres. Debe ser único.">
                     <div class="invalid-feedback d-block"><?= errorMsg('nombre_categoria', $errores) ?></div>
@@ -94,14 +96,14 @@ $errores = $errores ?? [];
                         <div class="col-md-6">
                             <small class="text-muted">
                                 <i class="bi bi-info-circle"></i>
-                                <strong>ID:</strong> <?= $categoria['id_categoria'] ?>
+                                <strong>ID:</strong> <?= (int)$categoria['id_categoria'] ?>
                             </small>
                         </div>
                         <div class="col-md-6 text-end">
                             <small class="text-muted">
                                 <i class="bi bi-people-fill"></i>
                                 <strong>Atletas en esta categoría:</strong>
-                                <?= (new Categoria())->contarAtletas((int)$categoria['id_categoria']) ?>
+                                <?= (int)($stats['atletas'] ?? 0) ?>
                             </small>
                         </div>
                     </div>
@@ -122,48 +124,9 @@ $errores = $errores ?? [];
     </div>
 </div>
 
+<?php /* Solo el toast de PHP (patrón del sistema) */ ?>
 <script>
-// ============================================================
-// VALIDACIÓN CRUZADA: peso_max debe ser > peso_min
-// Actualizamos dinámicamente el "min" del peso_max para que
-// validaciones.js lo rechace si no cumple.
-// ============================================================
-(function() {
-    var min = document.getElementById('peso_min');
-    var max = document.getElementById('peso_max');
-    if (!min || !max) return;
-
-    function actualizarMinMax() {
-        var valorMin = parseFloat(min.value);
-        
-        if (isNaN(valorMin)) {
-            // Si el min está vacío, quitar el min del peso_max
-            max.removeAttribute('data-min-dinamico');
-            max.setAttribute('min', '0');
-        } else {
-            // El peso_max debe ser al menos 0.01 mayor que el min
-            var nuevoMin = (valorMin + 0.01).toFixed(2);
-            max.setAttribute('min', nuevoMin);
-            max.setAttribute('data-min-dinamico', nuevoMin);
-        }
-
-        // Revalidar si el campo ya fue tocado
-        if (max.value !== '' && typeof window.revalidarCampo === 'function') {
-            window.revalidarCampo(max);
-        }
-    }
-
-    min.addEventListener('input', actualizarMinMax);
-    min.addEventListener('change', actualizarMinMax);
-    
-    // Ejecutar al cargar (por si estamos editando)
-    actualizarMinMax();
-})();
-
-// ============================================================
-// TOAST DE PHP
-// ============================================================
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
     <?php if (isset($_SESSION['error_toast'])): ?>
         if (typeof mostrarNotificacion === 'function') {
             mostrarNotificacion("<?= addslashes($_SESSION['error_toast']) ?>", 'danger', 'Error de Validación');

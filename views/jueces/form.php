@@ -1,8 +1,9 @@
 <?php
-$juez = $juez ?? [];
+$juez    = $juez    ?? [];
 $errores = $errores ?? [];
-$isEdit = !empty($juez['id_juez']);
-$titulo = $isEdit ? 'Editar' : 'Nuevo';
+$stats   = $stats   ?? ['tarjetas' => 0];
+$isEdit  = !empty($juez['id_juez']);
+$titulo  = $isEdit ? 'Editar' : 'Nuevo';
 ?>
 
 <?= renderErroresGenerales($errores) ?>
@@ -25,7 +26,7 @@ $titulo = $isEdit ? 'Editar' : 'Nuevo';
                     <label for="pnombre" class="form-label required">Primer Nombre</label>
                     <input type="text" name="pnombre" id="pnombre" class="<?= fieldClass('pnombre', $errores) ?>" required 
                            minlength="2" maxlength="50"
-                           pattern="[a-zA-ZáéíóúñÑÁÉÍÓÚ ]+"
+                           pattern="<?= patternAttr('solo_letras') ?>"
                            value="<?= old('pnombre', $juez['pnombre'] ?? '') ?>"
                            placeholder="Ej: Carlos"
                            data-msg-required="El nombre del juez es obligatorio"
@@ -41,7 +42,7 @@ $titulo = $isEdit ? 'Editar' : 'Nuevo';
                     <label for="papellido" class="form-label required">Apellido</label>
                     <input type="text" name="papellido" id="papellido" class="<?= fieldClass('papellido', $errores) ?>" required 
                            minlength="2" maxlength="50"
-                           pattern="[a-zA-ZáéíóúñÑÁÉÍÓÚ ]+"
+                           pattern="<?= patternAttr('solo_letras') ?>"
                            value="<?= old('papellido', $juez['papellido'] ?? '') ?>"
                            placeholder="Ej: Pérez"
                            data-msg-required="El apellido del juez es obligatorio"
@@ -57,7 +58,7 @@ $titulo = $isEdit ? 'Editar' : 'Nuevo';
                     <label for="cedula" class="form-label">Cédula</label>
                     <input type="text" name="cedula" id="cedula" class="<?= fieldClass('cedula', $errores) ?>" 
                            maxlength="15"
-                           pattern="[VEJPvejp]?-?[0-9]{6,9}"
+                           pattern="<?= patternAttr('cedula') ?>"
                            value="<?= old('cedula', $juez['cedula'] ?? '') ?>"
                            placeholder="V-12345678"
                            data-msg-pattern="Formato inválido. Use V-, E-, J-, P- seguido de 6 a 9 dígitos, o solo números"
@@ -87,20 +88,13 @@ $titulo = $isEdit ? 'Editar' : 'Nuevo';
                         <div class="col-md-6">
                             <small class="text-muted">
                                 <i class="bi bi-info-circle"></i>
-                                <strong>ID:</strong> <?= $juez['id_juez'] ?>
+                                <strong>ID:</strong> <?= (int)$juez['id_juez'] ?>
                             </small>
                         </div>
                         <div class="col-md-6 text-end">
                             <small class="text-muted">
                                 <i class="bi bi-clipboard-data"></i>
-                                <strong>Tarjetas de puntuación:</strong> 
-                                <?php
-                                try {
-                                    $stmt = (new Juez())->getDb()->prepare("SELECT COUNT(*) FROM tarjetas_puntuacion WHERE id_juez = ?");
-                                    $stmt->execute([$juez['id_juez']]);
-                                    echo (int)$stmt->fetchColumn();
-                                } catch (Exception $e) { echo '0'; }
-                                ?>
+                                <strong>Tarjetas de puntuación:</strong> <?= (int)($stats['tarjetas'] ?? 0) ?>
                             </small>
                         </div>
                     </div>
@@ -122,10 +116,7 @@ $titulo = $isEdit ? 'Editar' : 'Nuevo';
 </div>
 
 <script>
-// ============================================================
-// TOAST DE PHP
-// ============================================================
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
     <?php if (isset($_SESSION['error_toast'])): ?>
         if (typeof mostrarNotificacion === 'function') {
             mostrarNotificacion("<?= addslashes($_SESSION['error_toast']) ?>", 'danger', 'Error de Validación');
